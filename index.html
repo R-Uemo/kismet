@@ -1,0 +1,2271 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>KISMET — くじびき</title>
+  <meta name="description" content="子どもも大人も楽しめる、明るくおしゃれなくじびきアプリ。">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="KISMET">
+  <meta name="theme-color" content="#FDFBF7">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+
+  <!-- 文字の飾り用。読めないとき（電波なし）は端末の丸ゴシックで表示される -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --bg: #FDFBF7;
+      --ink: #2D2A26;
+      --ink-2: #554C43;
+      --ink-3: #6B6258;
+      --gold: #8A6533;
+      --gold-soft: #C59B5F;
+      --coral: #B4553F;
+      --line: #E5D7C3;
+      --line-soft: #EDE3D4;
+      --cream: #FFF4EA;
+      --fit: 1;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); }
+    body {
+      font-family: 'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', 'BIZ UDPGothic', 'Yu Gothic UI', 'Meiryo', sans-serif;
+      font-size: 16px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+    body.has-dialog { overflow: hidden; }
+    button, input, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; touch-action: manipulation; background: none; border: 0; padding: 0; }
+    button:disabled { cursor: not-allowed; }
+    h1, h2, h3, p { margin: 0; }
+    ol, ul { margin: 0; padding: 0; list-style: none; }
+    :focus-visible { outline: 3px solid #C9623F; outline-offset: 2px; }
+    .serif { font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif; }
+    .num { font-variant-numeric: tabular-nums; }
+    .hidden { display: none !important; }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+    }
+    svg.ic {
+      width: 18px; height: 18px; flex-shrink: 0;
+      fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+    }
+    svg.ic-sm { width: 15px; height: 15px; }
+    svg.ic-star { width: 14px; height: 14px; fill: #E0A93B; stroke: #B9842A; stroke-width: 1.5; }
+
+    /* ---------- 背景 ---------- */
+    .ambient-bg {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background:
+        radial-gradient(ellipse 75% 55% at 15% 0%, rgba(255, 214, 186, 0.48), transparent 68%),
+        radial-gradient(ellipse 70% 50% at 88% 8%, rgba(202, 228, 250, 0.45), transparent 65%),
+        radial-gradient(ellipse 65% 55% at 80% 92%, rgba(247, 212, 224, 0.42), transparent 65%),
+        radial-gradient(ellipse 60% 50% at 12% 88%, rgba(210, 240, 225, 0.42), transparent 65%),
+        var(--bg);
+    }
+    #confetti-canvas { position: fixed; inset: 0; z-index: 70; pointer-events: none; display: none; }
+
+    .glass {
+      background: rgba(255, 255, 255, 0.8);
+      -webkit-backdrop-filter: blur(16px);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(214, 188, 150, 0.4);
+      box-shadow: 0 12px 34px -14px rgba(145, 118, 84, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    }
+
+    /* ---------- 全体の配置 ---------- */
+    .app {
+      position: relative; z-index: 1;
+      max-width: 576px; margin: 0 auto;
+      min-height: 100vh; min-height: 100dvh;
+      padding: max(14px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .app-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand-mark {
+      width: 38px; height: 38px; border-radius: 12px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      border: 1px solid rgba(217, 182, 132, 0.6);
+      background: linear-gradient(135deg, #FFF9EE, #FBE6D4);
+    }
+    .brand-text { min-width: 0; }
+    .brand-name { font-size: 26px; line-height: 1; letter-spacing: 0.16em; color: #3B332B; font-weight: 700; }
+    .set-name { font-size: 13px; color: var(--ink-2); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+    .header-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+    .icon-btn {
+      width: 44px; height: 44px; border-radius: 13px;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      background: rgba(255, 255, 255, 0.86);
+      border: 1px solid rgba(206, 174, 130, 0.45);
+      color: var(--gold);
+      box-shadow: 0 4px 12px -4px rgba(145, 118, 84, 0.14);
+      transition: background-color .2s ease, border-color .2s ease, transform .15s ease;
+    }
+    .icon-btn:hover { background: #fff; border-color: rgba(197, 155, 95, 0.75); }
+    .icon-btn:active { transform: scale(0.95); }
+    .icon-btn.is-off { color: var(--ink-3); }
+    .icon-btn-text { width: auto; padding: 0 14px; font-size: 14px; font-weight: 700; color: #4A4138; }
+    .icon-btn-text svg { color: var(--gold); }
+    /* 幅の狭いスマホ：マークを隠し、設定ボタンはアイコンだけにする */
+    @media (max-width: 374px) {
+      .brand-mark { display: none; }
+      .brand-name { font-size: 22px; letter-spacing: 0.1em; }
+      .header-actions { gap: 6px; }
+      .icon-btn-text { width: 44px; padding: 0; }
+      .icon-btn-text span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+      .pull-cue { font-size: 13px; }
+    }
+
+    .status-bar {
+      width: 100%; text-align: left;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 14px; border-radius: 16px; font-size: 14px;
+    }
+    .status-mode { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 700; color: #3D362F; }
+    .status-mode span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mode-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; background: #C9623F; }
+    .mode-dot.is-with { background: #3F8A66; }
+    .status-count { color: var(--ink-2); font-weight: 500; white-space: nowrap; flex-shrink: 0; }
+
+    .main { flex: 1; display: flex; flex-direction: column; gap: 14px; }
+
+    /* ---------- くじの台 ---------- */
+    .vessel {
+      position: relative; overflow: hidden;
+      border-radius: 24px; padding: 18px 16px 22px; min-height: 340px;
+      display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center;
+      background: linear-gradient(165deg, rgba(255, 255, 255, 0.94) 0%, rgba(253, 248, 240, 0.9) 100%);
+      -webkit-backdrop-filter: blur(24px);
+      backdrop-filter: blur(24px);
+      border: 1.5px solid rgba(212, 180, 131, 0.4);
+      box-shadow: 0 20px 50px -18px rgba(154, 124, 84, 0.22), inset 0 1px 0 #fff, inset 0 0 36px rgba(255, 232, 200, 0.22);
+      transition: border-color .35s ease, box-shadow .35s ease;
+    }
+    .vessel.is-drawing { border-color: rgba(201, 98, 63, 0.55); box-shadow: 0 22px 58px -15px rgba(201, 98, 63, 0.26), inset 0 0 44px rgba(255, 228, 200, 0.35); }
+    .vessel.is-revealed { border-color: rgba(197, 155, 95, 0.75); }
+    .vessel.is-special { border-color: #D9A441; box-shadow: 0 0 0 3px rgba(224, 169, 59, 0.25), 0 24px 64px -16px rgba(197, 140, 40, 0.4), inset 0 0 50px rgba(255, 226, 160, 0.45); }
+    .corner { position: absolute; width: 13px; height: 13px; border-color: rgba(197, 155, 95, 0.5); pointer-events: none; z-index: 20; }
+    .corner.tl { top: 12px; left: 12px; border-top: 1.5px solid; border-left: 1.5px solid; border-top-left-radius: 3px; }
+    .corner.tr { top: 12px; right: 12px; border-top: 1.5px solid; border-right: 1.5px solid; border-top-right-radius: 3px; }
+    .corner.bl { bottom: 12px; left: 12px; border-bottom: 1.5px solid; border-left: 1.5px solid; border-bottom-left-radius: 3px; }
+    .corner.br { bottom: 12px; right: 12px; border-bottom: 1.5px solid; border-right: 1.5px solid; border-bottom-right-radius: 3px; }
+    .eyebrow { font-size: 14px; letter-spacing: 0.14em; color: var(--gold); font-weight: 700; position: relative; z-index: 2; }
+
+    .draw-stage {
+      width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+      touch-action: none; -webkit-user-select: none; user-select: none; flex: 1;
+    }
+    .pull-cue {
+      display: flex; align-items: center; gap: 4px; margin-bottom: 6px;
+      font-size: 14px; color: var(--gold); font-weight: 500;
+      animation: floatUpCue 2.1s ease-in-out infinite;
+    }
+    .pull-cue svg { color: #C9623F; }
+    @keyframes floatUpCue { 0%, 100% { transform: translateY(0); opacity: .8; } 50% { transform: translateY(-4px); opacity: 1; } }
+
+    /* 画面の幅に合わせて、箱とくじ全体を縮める（--fit は JS が入れる） */
+    .fit-outer { position: relative; width: 100%; height: calc(242px * var(--fit)); }
+    .fit-inner {
+      position: absolute; left: 50%; bottom: 0; width: 292px; height: 242px; margin-left: -146px;
+      transform: scale(var(--fit)); transform-origin: 50% 100%;
+    }
+    .assembly { position: absolute; inset: 0; }
+    .ticket-fan { position: absolute; top: 0; left: 0; width: 292px; height: 184px; z-index: 5; }
+    .ticket {
+      position: absolute; left: 50%; bottom: 8px; width: 74px; height: 134px; margin-left: -37px;
+      border-radius: 14px 14px 6px 6px;
+      background: var(--ticket-bg);
+      border: 1.5px solid var(--ticket-border);
+      box-shadow: 0 -3px 14px rgba(145, 118, 84, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+      transform-origin: 50% 125%;
+      cursor: grab;
+      transition: transform .34s cubic-bezier(.22, 1, .36, 1), box-shadow .25s ease, opacity .25s ease;
+      display: flex; flex-direction: column; align-items: center; padding-top: 16px; overflow: hidden;
+    }
+    .ticket::before {
+      content: ''; position: absolute; inset: 5px; border-radius: 9px 9px 4px 4px;
+      border: 1px dashed rgba(255, 255, 255, 0.8); pointer-events: none;
+    }
+    .ticket::after {
+      content: ''; position: absolute; top: 0; left: -100%; width: 70%; height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+      transform: skewX(-18deg); transition: left .55s ease; pointer-events: none;
+    }
+    .ticket:hover::after { left: 140%; }
+    .ticket .t-line { width: 16px; height: 1px; background: rgba(255, 255, 255, 0.8); margin-top: 8px; }
+    .ticket .t-dots { display: flex; gap: 4px; margin-top: 8px; }
+    .ticket .t-dots i { width: 4px; height: 4px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); }
+    .ticket.is-dragging { cursor: grabbing; transition: box-shadow .15s ease; box-shadow: 0 14px 32px rgba(145, 118, 84, 0.28), 0 0 0 2px rgba(255, 255, 255, 0.9); z-index: 40 !important; }
+    .ticket.is-pulling-out { transition: transform .46s cubic-bezier(.22, 1, .36, 1), opacity .35s ease; box-shadow: 0 18px 36px rgba(145, 118, 84, 0.32), 0 0 0 2px #fff; z-index: 45 !important; }
+
+    .box-front {
+      position: absolute; left: 9px; bottom: 0; z-index: 10; width: 274px; height: 94px;
+      border-radius: 20px 20px 24px 24px;
+      background: linear-gradient(180deg, #FFFFFF 0%, #FAF3E6 55%, #F2E4CC 100%);
+      border: 1.5px solid rgba(206, 170, 118, 0.6);
+      box-shadow: 0 -6px 18px rgba(154, 124, 84, 0.12), 0 14px 28px -8px rgba(154, 124, 84, 0.22), inset 0 2px 0 #fff;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden;
+    }
+    .box-front::after { content: ''; position: absolute; inset: 6px; border-radius: 14px 14px 18px 18px; border: 1px solid rgba(197, 155, 95, 0.26); pointer-events: none; }
+    .box-slot {
+      position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 202px; height: 8px;
+      background: linear-gradient(180deg, #C7B293 0%, #E7D6BC 100%); border-radius: 0 0 8px 8px;
+      box-shadow: inset 0 2px 4px rgba(110, 86, 54, 0.25);
+    }
+    .box-logo { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; letter-spacing: 0.3em; color: #7A5A30; font-weight: 700; }
+    .box-rule { width: 20px; height: 1px; background: linear-gradient(90deg, transparent, rgba(197, 155, 95, 0.8)); }
+    .box-rule.r { transform: scaleX(-1); }
+    .box-caption { font-size: 13px; color: var(--ink-2); margin-top: 2px; font-weight: 500; }
+
+    @keyframes boxShake {
+      0%, 100% { transform: translateX(0) rotate(0); }
+      15% { transform: translateX(-6px) rotate(-1.8deg); }
+      30% { transform: translateX(6px) rotate(1.8deg); }
+      45% { transform: translateX(-5px) rotate(-1.3deg); }
+      60% { transform: translateX(5px) rotate(1.3deg); }
+      75% { transform: translateX(-3px) rotate(-0.6deg); }
+      90% { transform: translateX(2px) rotate(0.4deg); }
+    }
+    .is-shaking { animation: boxShake .48s cubic-bezier(.36, .07, .19, .97) both; }
+
+    /* ---------- 結果のカード（長い文字でも枠が伸びる） ---------- */
+    .reveal-stage { width: 100%; flex: 1; display: flex; align-items: center; justify-content: center; padding: 12px 0; }
+    .reveal-scene { perspective: 1100px; width: 100%; max-width: 330px; }
+    .reveal-card { display: grid; transform-style: preserve-3d; transition: transform .72s cubic-bezier(.22, 1, .36, 1); }
+    .reveal-card.is-flipped { transform: rotateY(180deg); }
+    .face {
+      grid-area: 1 / 1; min-height: 200px; border-radius: 22px; padding: 22px 20px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+      -webkit-backface-visibility: hidden; backface-visibility: hidden;
+    }
+    .face-back {
+      background: var(--reveal-back-bg, linear-gradient(155deg, #FFE4DC 0%, #F7C6B9 100%));
+      border: 2px solid rgba(255, 255, 255, 0.9);
+      box-shadow: 0 18px 38px -10px rgba(154, 124, 84, 0.25);
+      color: #5E4630; font-size: 13px; letter-spacing: 0.28em; font-weight: 700;
+    }
+    .face-front {
+      transform: rotateY(180deg);
+      background:
+        radial-gradient(ellipse 90% 65% at 50% 0%, var(--reveal-tint, rgba(255, 224, 198, 0.55)), transparent 74%),
+        linear-gradient(165deg, #FFFFFF 0%, #FFFBF5 100%);
+      border: 1.5px solid rgba(212, 168, 108, 0.6);
+      box-shadow: 0 20px 44px -12px rgba(164, 126, 78, 0.25), inset 0 1px 0 #fff;
+    }
+    .face-front.is-special {
+      background: radial-gradient(ellipse 100% 70% at 50% 0%, rgba(255, 220, 140, 0.75), transparent 75%), linear-gradient(165deg, #FFFDF5 0%, #FFF6E0 100%);
+      border-color: #D9A441;
+    }
+    .result-tag { font-size: 14px; letter-spacing: 0.2em; color: var(--gold); font-weight: 700; }
+    .result-special {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 14px; font-weight: 700; color: #7A4E0A;
+      background: #FCE7B5; border: 1px solid #E8C273; border-radius: 999px; padding: 2px 12px;
+    }
+    .result-name { font-size: 15px; color: var(--ink-2); font-weight: 700; }
+    .result-text { font-weight: 700; color: var(--ink); line-height: 1.35; overflow-wrap: anywhere; word-break: break-word; max-width: 100%; }
+    .size-xl { font-size: 34px; letter-spacing: 0.04em; }
+    .size-l { font-size: 27px; }
+    .size-m { font-size: 21px; }
+    .size-s { font-size: 17px; text-align: left; }
+    .is-number { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 66px; line-height: 1; color: var(--coral); font-variant-numeric: tabular-nums; }
+    .result-sub { font-size: 13px; color: var(--ink-3); font-weight: 500; margin-top: 4px; }
+
+    .empty-stage { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 0; }
+    .empty-icon {
+      width: 52px; height: 52px; border-radius: 50%; margin-bottom: 12px;
+      display: flex; align-items: center; justify-content: center;
+      border: 1px solid #E8C89B; background: #FFF4E2; color: #C9623F;
+    }
+    .empty-title { font-size: 19px; font-weight: 700; color: #3B332B; }
+    .empty-sub { font-size: 14px; color: var(--ink-2); margin-top: 6px; }
+
+    /* ---------- ひく人・ボタン ---------- */
+    .name-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 16px; }
+    .name-row label { font-size: 14px; font-weight: 700; color: var(--gold); flex-shrink: 0; }
+    .name-row input { flex: 1; min-width: 0; }
+
+    .actions { display: flex; align-items: stretch; gap: 10px; }
+    .btn-primary {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      background: linear-gradient(135deg, #C26348 0%, #B05238 50%, #A0602E 100%);
+      color: #fff; font-weight: 700;
+      text-shadow: 0 1px 1px rgba(90, 40, 20, 0.25);
+      box-shadow: 0 12px 26px -8px rgba(176, 82, 56, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+      transition: transform .16s ease, box-shadow .2s ease, opacity .2s ease, filter .2s ease;
+    }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.06); }
+    .btn-primary:active:not(:disabled) { transform: scale(0.98); }
+    .btn-primary:disabled { opacity: 0.55; filter: saturate(0.6); }
+    .btn-draw { flex: 1; min-height: 58px; border-radius: 18px; font-size: 18px; letter-spacing: 0.1em; }
+    .btn-sm { min-height: 44px; padding: 0 20px; border-radius: 13px; font-size: 15px; }
+
+    .btn-soft {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      background: rgba(255, 255, 255, 0.88); border: 1px solid rgba(206, 174, 130, 0.5);
+      color: #4A4138; font-weight: 700; font-size: 14px;
+      box-shadow: 0 4px 12px -4px rgba(145, 118, 84, 0.14);
+      transition: background-color .2s ease, border-color .2s ease, transform .15s ease;
+    }
+    .btn-soft:hover:not(:disabled) { background: #fff; border-color: rgba(197, 155, 95, 0.8); }
+    .btn-soft:active:not(:disabled) { transform: scale(0.97); }
+    .btn-soft:disabled { opacity: 0.5; }
+    .btn-soft svg { color: #C9623F; }
+    .btn-shuffle { min-height: 58px; min-width: 64px; padding: 0 14px; border-radius: 18px; flex-direction: column; gap: 2px; font-size: 13px; }
+
+    .btn-text {
+      display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 0 10px; border-radius: 10px;
+      font-size: 13px; font-weight: 700; color: var(--ink-2); transition: background-color .2s ease, color .2s ease;
+    }
+    .btn-text:hover:not(:disabled) { background: #F5EDE1; color: var(--ink); }
+    .btn-text:disabled { opacity: 0.4; }
+    .btn-text-gold { color: var(--gold); }
+
+    /* ---------- 記録 ---------- */
+    .panel { border-radius: 24px; padding: 14px; }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+    .panel-title { display: flex; align-items: center; gap: 8px; }
+    .panel-title h2 { font-size: 15px; font-weight: 700; color: #3B332B; letter-spacing: 0.06em; }
+    .panel-tools { display: flex; gap: 2px; }
+    .badge { font-size: 12px; padding: 2px 9px; border-radius: 999px; background: #FBE7D8; color: #9A4A30; font-weight: 700; }
+    .history-empty { padding: 22px 0; text-align: center; font-size: 14px; color: var(--ink-3); }
+    .history-list { max-height: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 2px; }
+    .h-item {
+      display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 12px;
+      background: rgba(255, 255, 255, 0.8); border: 1px solid var(--line-soft);
+    }
+    .h-item.is-latest { background: #FFF3E8; border-color: #F0C8AE; }
+    .h-trial { font-size: 15px; font-weight: 700; color: var(--ink-3); flex-shrink: 0; min-width: 34px; }
+    .h-item.is-latest .h-trial { color: var(--coral); }
+    .h-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; }
+    .h-name { font-size: 13px; color: var(--ink-2); background: #F3EADF; border-radius: 6px; padding: 0 6px; flex-shrink: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .h-label { font-size: 15px; font-weight: 500; color: #3F372F; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .h-item.is-latest .h-label { font-weight: 700; color: var(--ink); }
+    .h-time { font-size: 12px; color: var(--ink-3); flex-shrink: 0; }
+
+    .scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scroll::-webkit-scrollbar-track { background: transparent; }
+    .scroll::-webkit-scrollbar-thumb { background: rgba(197, 155, 95, 0.35); border-radius: 999px; }
+
+    /* ---------- 入力欄 ---------- */
+    .input, .name-row input, .textarea {
+      width: 100%; padding: 10px 12px; border-radius: 12px;
+      background: #fff; border: 1px solid var(--line); font-size: 16px; color: var(--ink);
+    }
+    .input::placeholder, .name-row input::placeholder, .textarea::placeholder { color: #8C8378; }
+    .input:focus, .name-row input:focus, .textarea:focus { outline: none; border-color: #C9623F; box-shadow: 0 0 0 3px rgba(201, 98, 63, 0.15); }
+    .textarea { line-height: 1.7; resize: vertical; }
+
+    /* ---------- ダイアログ ---------- */
+    dialog.modal {
+      position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
+      margin: 0; padding: 0; border: 0; overflow: hidden;
+      background: rgba(45, 37, 30, 0); color: var(--ink);
+      display: flex; align-items: flex-end; justify-content: center;
+      transition: background-color .22s ease;
+    }
+    dialog.modal:not([open]) { display: none; }
+    dialog.modal::backdrop { background: transparent; }
+    dialog.modal.is-open { background: rgba(45, 37, 30, 0.45); }
+    dialog.modal-center { align-items: center; padding: 16px; }
+    .sheet {
+      background: var(--bg); border: 1px solid #E2CFAF; box-shadow: 0 25px 50px -12px rgba(60, 40, 20, 0.35);
+      opacity: 0; transform: translateY(24px) scale(0.98);
+      transition: transform .28s cubic-bezier(.22, 1, .36, 1), opacity .22s ease;
+    }
+    dialog.is-open .sheet { opacity: 1; transform: none; }
+    .sheet-settings {
+      width: 100%; max-width: 540px; max-height: 92vh; max-height: 92dvh;
+      display: flex; flex-direction: column; border-radius: 24px 24px 0 0; overflow: hidden;
+    }
+    @media (min-width: 640px) {
+      dialog.modal-sheet-pos { align-items: center; padding: 16px; }
+      .sheet-settings { border-radius: 24px; max-height: 88vh; }
+    }
+    .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--line-soft); background: rgba(255, 255, 255, 0.85); }
+    .sheet-head h2 { font-size: 17px; font-weight: 700; color: #3B332B; }
+    .sheet-head p { font-size: 13px; color: var(--ink-2); margin-top: 2px; }
+    .sheet-body { flex: 1; overflow-y: auto; padding: 16px 18px; display: flex; flex-direction: column; gap: 22px; }
+    .sheet-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 12px 18px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line-soft); background: rgba(255, 255, 255, 0.92); }
+    .btn-ghost { min-height: 44px; padding: 0 16px; border-radius: 13px; font-size: 15px; font-weight: 700; color: var(--ink-2); }
+    .btn-ghost:hover { background: #F5EDE1; color: var(--ink); }
+
+    .field-group { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+    .field-label { font-size: 14px; font-weight: 700; color: var(--gold); letter-spacing: 0.04em; padding: 0; }
+    .field-sub { font-size: 13px; font-weight: 700; color: var(--ink-2); margin-top: 6px; }
+    .field-hint { font-size: 13px; color: var(--ink-2); line-height: 1.6; }
+    .field-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+
+    .mode-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    @media (min-width: 480px) { .mode-grid { grid-template-columns: 1fr 1fr; } }
+    .mode-card { position: relative; display: flex; gap: 10px; padding: 12px 14px; border-radius: 16px; border: 1.5px solid var(--line); background: #fff; cursor: pointer; transition: border-color .2s ease, background-color .2s ease; }
+    .mode-card:hover { border-color: #D9B684; }
+    .mode-card:has(input:checked) { border-color: #C9623F; background: var(--cream); }
+    .mode-card input { margin-top: 4px; accent-color: #B05238; width: 18px; height: 18px; flex-shrink: 0; }
+    .mode-card-title { display: block; font-size: 15px; font-weight: 700; color: #3B332B; }
+    .mode-card-desc { display: block; font-size: 13px; color: var(--ink-2); line-height: 1.6; margin-top: 2px; }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      min-height: 36px; padding: 0 12px; border-radius: 10px; font-size: 14px; font-weight: 500;
+      background: #fff; border: 1px solid var(--line); color: #4A4138; transition: background-color .2s ease, border-color .2s ease;
+    }
+    .chip:hover { background: #FFF2E6; border-color: #C9623F; }
+    .chip-group { display: inline-flex; border-radius: 10px; border: 1px solid var(--line); background: #fff; overflow: hidden; }
+    .chip-group .chip { border: 0; border-radius: 0; }
+    .chip-group .chip-del { min-width: 36px; padding: 0; border-left: 1px solid var(--line); color: var(--ink-3); display: inline-flex; align-items: center; justify-content: center; }
+    .chip-group .chip-del:hover { color: #B4342A; background: #FCEDEA; }
+    .no-sets { font-size: 13px; color: var(--ink-3); }
+
+    .seg { display: inline-flex; padding: 3px; border-radius: 12px; background: #F2EAE0; border: 1px solid var(--line); align-self: flex-start; }
+    .seg button { min-height: 36px; padding: 0 14px; border-radius: 9px; font-size: 14px; color: var(--ink-2); font-weight: 500; }
+    .seg button[aria-selected="true"] { background: #fff; color: #3B332B; font-weight: 700; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08); }
+
+    .editor-items { display: flex; flex-direction: column; gap: 8px; }
+    .editor-row { display: flex; align-items: center; gap: 6px; }
+    .editor-row .input { flex: 1; min-width: 0; padding: 8px 10px; }
+    .star-toggle { width: 36px; height: 40px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; color: #B8AD9F; flex-shrink: 0; }
+    .star-toggle svg { width: 20px; height: 20px; }
+    .star-toggle[aria-pressed="true"] { color: #B9842A; }
+    .star-toggle[aria-pressed="true"] svg { fill: #E0A93B; }
+    .star-toggle:hover { background: #FFF6E2; }
+    .stepper { display: flex; align-items: center; border-radius: 12px; background: #fff; border: 1px solid var(--line); flex-shrink: 0; }
+    .stepper button { width: 34px; height: 40px; font-size: 18px; color: var(--ink-2); }
+    .stepper button:hover { color: var(--ink); }
+    .stepper input { width: 44px; height: 40px; border: 0; background: transparent; text-align: center; font-size: 15px; font-weight: 700; -moz-appearance: textfield; }
+    .stepper input::-webkit-outer-spin-button, .stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .del-btn { width: 36px; height: 40px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; color: var(--ink-3); flex-shrink: 0; }
+    .del-btn:hover { color: #B4342A; background: #FCEDEA; }
+    .btn-dashed { width: 100%; min-height: 44px; border-radius: 12px; border: 1.5px dashed #D9B684; font-size: 14px; font-weight: 700; color: var(--gold); display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    .btn-dashed:hover { border-color: #C9623F; background: #FFF5EC; }
+
+    .range-box { padding: 14px; border-radius: 16px; background: #fff; border: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; }
+    .range-grid { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 10px; }
+    .range-grid label { display: block; font-size: 13px; color: var(--ink-2); font-weight: 500; margin-bottom: 4px; }
+    .range-grid .input { text-align: center; font-weight: 700; font-size: 18px; }
+    .range-sep { padding-bottom: 12px; color: var(--gold-soft); font-weight: 700; }
+
+    .check-row { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 16px; background: #fff; border: 1px solid var(--line); cursor: pointer; }
+    .check-row input { width: 20px; height: 20px; accent-color: #B05238; margin-top: 2px; flex-shrink: 0; }
+    .check-row b { font-size: 15px; color: #3B332B; }
+    .check-row small { font-size: 13px; color: var(--ink-2); }
+
+    .danger-zone { padding-top: 14px; border-top: 1px dashed var(--line); }
+    .btn-danger { align-self: flex-start; min-height: 44px; padding: 0 16px; border-radius: 13px; display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 700; color: #A3361F; background: #FFF0EB; border: 1px solid #EFC2B4; }
+    .btn-danger:hover { background: #FDE3DA; }
+
+    .sheet-confirm { width: 100%; max-width: 340px; border-radius: 24px; padding: 22px 20px; text-align: center; }
+    .confirm-icon { width: 46px; height: 46px; border-radius: 14px; margin: 0 auto 12px; display: flex; align-items: center; justify-content: center; background: #FFF0E4; border: 1px solid #F0C8AE; color: #C9623F; }
+    .sheet-confirm h3 { font-size: 17px; font-weight: 700; color: #3B332B; margin-bottom: 8px; }
+    .sheet-confirm p { font-size: 14px; color: var(--ink-2); line-height: 1.7; margin-bottom: 20px; white-space: pre-line; }
+    .confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .confirm-actions .btn-soft { min-height: 46px; border-radius: 13px; font-size: 15px; }
+
+    /* ---------- おしらせ ---------- */
+    .toast {
+      position: fixed; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); z-index: 80;
+      transform: translate(-50%, 8px); opacity: 0; pointer-events: none;
+      transition: opacity .3s ease, transform .3s ease;
+      max-width: calc(100% - 32px);
+    }
+    .toast.is-show { opacity: 1; transform: translate(-50%, 0); }
+    .toast span { display: block; padding: 10px 18px; border-radius: 999px; background: rgba(59, 51, 43, 0.94); color: #FFFDF9; font-size: 14px; font-weight: 500; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2); text-align: center; }
+
+    /* ---------- 大きく表示（別の画面） ---------- */
+    .display-view {
+      position: relative; z-index: 1; min-height: 100vh; min-height: 100dvh;
+      padding: max(20px, env(safe-area-inset-top)) clamp(16px, 4vw, 56px) 32px;
+      display: flex; flex-direction: column; gap: clamp(16px, 3vh, 36px);
+    }
+    .display-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .display-brand { font-size: clamp(16px, 2vw, 24px); letter-spacing: 0.3em; color: var(--gold); font-weight: 700; }
+    .display-head h1 { font-size: clamp(22px, 3.4vw, 44px); font-weight: 700; color: #3B332B; }
+    .display-tools { display: flex; gap: 8px; }
+    .display-tools .btn-soft { min-height: 44px; padding: 0 16px; border-radius: 13px; }
+    .display-latest {
+      text-align: center; padding: clamp(20px, 5vh, 56px) 16px; border-radius: 32px;
+      background: linear-gradient(165deg, rgba(255, 255, 255, 0.95), rgba(253, 246, 234, 0.92));
+      border: 2px solid rgba(212, 180, 131, 0.5); box-shadow: 0 24px 60px -24px rgba(154, 124, 84, 0.35);
+    }
+    .display-latest.is-special { border-color: #D9A441; background: radial-gradient(ellipse 100% 70% at 50% 0%, rgba(255, 220, 140, 0.7), transparent 75%), #FFFBF0; }
+    .display-meta { font-size: clamp(18px, 2.6vw, 34px); color: var(--ink-2); font-weight: 700; }
+    .display-label { font-weight: 700; color: var(--ink); line-height: 1.2; overflow-wrap: anywhere; margin-top: 8px; }
+    .d-xl { font-size: clamp(56px, 13vw, 200px); }
+    .d-l { font-size: clamp(40px, 8vw, 120px); }
+    .d-m { font-size: clamp(28px, 5vw, 72px); }
+    .d-num { font-family: 'Cormorant Garamond', Georgia, serif; font-size: clamp(80px, 20vw, 280px); color: var(--coral); line-height: 1; font-variant-numeric: tabular-nums; }
+    .display-sub { font-size: clamp(16px, 2vw, 24px); color: var(--gold); font-weight: 700; }
+    .display-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 10px; }
+    .display-list li { display: flex; align-items: baseline; gap: 12px; padding: 12px 16px; border-radius: 16px; background: rgba(255, 255, 255, 0.85); border: 1px solid var(--line-soft); font-size: clamp(18px, 2.2vw, 28px); }
+    .display-list .d-trial { color: var(--ink-3); font-weight: 700; flex-shrink: 0; }
+    .display-list .d-name { color: var(--ink-2); font-size: 0.8em; flex-shrink: 0; }
+    .display-list .d-label { font-weight: 700; overflow-wrap: anywhere; }
+    .display-empty { font-size: clamp(16px, 2vw, 22px); color: var(--ink-3); }
+
+    /* 動きを減らす設定の端末では、ゆれ・回転・紙吹雪を止める */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true"></div>
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <div id="app" class="app">
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" stroke="#C58B59" stroke-width="1.4" fill="rgba(242,165,139,0.32)"/>
+            <circle cx="12" cy="12" r="2.2" fill="#D48B6A"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1 class="serif brand-name">KISMET</h1>
+          <p id="header-set-name" class="set-name">パーティー景品</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="btn-sound" type="button" class="icon-btn" aria-pressed="true" aria-label="効果音" title="効果音"></button>
+        <button id="btn-display" type="button" class="icon-btn" aria-label="結果を別の画面に大きく表示" title="大きく表示（テレビなどに映す用）"></button>
+        <button id="btn-open-settings" type="button" class="icon-btn icon-btn-text" aria-label="くじの設定を開く"></button>
+      </div>
+    </header>
+
+    <button id="btn-mode-pill" type="button" class="status-bar glass" aria-label="くじの設定を開く">
+      <span class="status-mode"><span id="mode-dot" class="mode-dot"></span><span id="mode-label">もどさない</span></span>
+      <span id="pool-status-text" class="status-count num"></span>
+    </button>
+
+    <main class="main">
+      <section id="vessel-card" class="vessel" aria-label="くじびき">
+        <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+        <p id="vessel-eyebrow" class="eyebrow">くじをひこう</p>
+
+        <div id="stage-box" class="draw-stage">
+          <p id="pull-instruction" class="pull-cue"><span id="pull-icon"></span><span>くじをタップか、上にひっぱってね</span></p>
+          <div class="fit-outer">
+            <div class="fit-inner">
+              <div id="box-assembly" class="assembly">
+                <div id="ticket-fan" class="ticket-fan" aria-hidden="true"></div>
+                <div class="box-front">
+                  <div class="box-slot"></div>
+                  <div class="box-logo serif"><span class="box-rule"></span><span>KISMET</span><span class="box-rule r"></span></div>
+                  <p id="box-caption" class="box-caption">中身はひみつ</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="stage-reveal" class="reveal-stage hidden">
+          <div class="reveal-scene">
+            <div id="reveal-card" class="reveal-card">
+              <div class="face face-back" aria-hidden="true">
+                <svg width="38" height="38" viewBox="0 0 24 24" fill="none">
+                  <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" stroke="#FFFFFF" stroke-width="1.5" fill="rgba(255,255,255,0.45)"/>
+                </svg>
+                <span class="serif">KISMET</span>
+              </div>
+              <div id="face-front" class="face face-front">
+                <p id="result-trial-tag" class="result-tag serif num">#01</p>
+                <p id="result-special" class="result-special hidden"></p>
+                <p id="result-name" class="result-name hidden"></p>
+                <p id="result-text" class="result-text"></p>
+                <p id="result-sub" class="result-sub"></p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="stage-empty" class="empty-stage hidden">
+          <div id="empty-icon" class="empty-icon"></div>
+          <p class="empty-title">くじは ぜんぶ 引きおわりました！</p>
+          <p class="empty-sub">下のボタンで、最初から引き直せます</p>
+        </div>
+      </section>
+      <p id="sr-live" class="sr-only" aria-live="assertive" aria-atomic="true"></p>
+
+      <div id="name-row" class="name-row glass hidden">
+        <label for="input-drawer">ひく人</label>
+        <input id="input-drawer" type="text" maxlength="30" placeholder="名前（なくてもOK）" autocomplete="off" enterkeyhint="done">
+      </div>
+
+      <div class="actions">
+        <button id="btn-shuffle" type="button" class="btn-soft btn-shuffle" title="箱を振る（演出です。当たる確率は変わりません）" aria-label="箱を振る（演出です。当たる確率は変わりません）"></button>
+        <button id="btn-draw" type="button" class="btn-primary btn-draw"><span id="btn-draw-icon"></span><span id="btn-draw-label">くじを引く</span></button>
+      </div>
+
+      <section class="panel glass" aria-labelledby="history-title">
+        <div class="panel-head">
+          <div class="panel-title">
+            <h2 id="history-title">引いた記録</h2>
+            <span id="badge-history-count" class="badge num">0</span>
+          </div>
+          <div class="panel-tools">
+            <button id="btn-undo" type="button" class="btn-text" title="いちばん新しい1回を取り消して、くじを箱に戻す"></button>
+            <button id="btn-copy-history" type="button" class="btn-text" title="記録をコピー"></button>
+          </div>
+        </div>
+        <p id="history-empty" class="history-empty">まだ引いた記録はありません</p>
+        <ol id="history-list" class="history-list scroll hidden"></ol>
+      </section>
+    </main>
+  </div>
+
+  <!-- 大きく表示（#display を付けて開いたときだけ使う） -->
+  <section id="display-view" class="display-view hidden" aria-labelledby="display-title">
+    <header class="display-head">
+      <div>
+        <p class="serif display-brand">KISMET</p>
+        <h1 id="display-title"></h1>
+      </div>
+      <div class="display-tools">
+        <button id="btn-fullscreen" type="button" class="btn-soft">全画面</button>
+      </div>
+    </header>
+    <div id="display-latest" class="display-latest" aria-live="polite">
+      <p id="display-latest-meta" class="display-meta"></p>
+      <p id="display-latest-label" class="display-label d-xl"></p>
+    </div>
+    <h2 class="display-sub">これまでの結果</h2>
+    <ol id="display-list" class="display-list"></ol>
+    <p id="display-empty" class="display-empty hidden">まだありません</p>
+  </section>
+
+  <!-- 設定 -->
+  <dialog id="settings-modal" class="modal modal-sheet-pos" aria-labelledby="settings-title">
+    <div class="sheet sheet-settings">
+      <div class="sheet-head">
+        <div>
+          <h2 id="settings-title">くじの設定</h2>
+          <p>ここで決めた中身は、くじの画面には出ません</p>
+        </div>
+        <button id="btn-close-settings" type="button" class="icon-btn" aria-label="設定を閉じる"></button>
+      </div>
+
+      <div class="sheet-body scroll">
+        <fieldset class="field-group">
+          <legend class="field-label">引いたくじを箱に…</legend>
+          <div class="mode-grid">
+            <label class="mode-card">
+              <input type="radio" name="draft-mode" value="without">
+              <span>
+                <span class="mode-card-title">もどさない</span>
+                <span class="mode-card-desc">同じくじは二度と出ません。景品や順番決めに。</span>
+              </span>
+            </label>
+            <label class="mode-card">
+              <input type="radio" name="draft-mode" value="with">
+              <span>
+                <span class="mode-card-title">もどす</span>
+                <span class="mode-card-desc">毎回ぜんぶのくじから引きます。同じものがまた出ることも。おみくじやランチ決めに。</span>
+              </span>
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="field-group">
+          <label for="input-set-name" class="field-label">タイトル</label>
+          <input id="input-set-name" class="input" type="text" maxlength="40" placeholder="例：ホームパーティーの景品">
+
+          <p class="field-sub">ひな形から選ぶ</p>
+          <div id="preset-chips" class="chips">
+            <button type="button" class="chip" data-preset="party">パーティー景品</button>
+            <button type="button" class="chip" data-preset="order">順番決め</button>
+            <button type="button" class="chip" data-preset="lunch">今日のランチ</button>
+            <button type="button" class="chip" data-preset="omikuji">おみくじ</button>
+          </div>
+
+          <p class="field-sub">マイくじ（自分で保存したくじ）</p>
+          <div id="saved-sets" class="chips"></div>
+          <button id="btn-save-set" type="button" class="btn-text btn-text-gold" style="align-self:flex-start"></button>
+        </div>
+
+        <div class="field-group">
+          <div class="field-row">
+            <span class="field-label" id="items-label">くじの中身</span>
+            <span id="editor-total-badge" class="badge num">計 10 本</span>
+          </div>
+          <div class="seg" role="tablist" aria-labelledby="items-label">
+            <button id="tab-list" type="button" role="tab" aria-controls="editor-list-view" aria-selected="true">リスト</button>
+            <button id="tab-bulk" type="button" role="tab" aria-controls="editor-bulk-view" aria-selected="false">まとめて入力</button>
+            <button id="tab-range" type="button" role="tab" aria-controls="editor-range-view" aria-selected="false">数字</button>
+          </div>
+
+          <div id="editor-list-view" role="tabpanel" aria-labelledby="tab-list" class="field-group">
+            <p class="field-hint">★ を押すと「大当たり」になり、出たときに特別にお祝いします。</p>
+            <div id="editor-items-container" class="editor-items"></div>
+            <button id="btn-add-item" type="button" class="btn-dashed"></button>
+          </div>
+
+          <div id="editor-bulk-view" role="tabpanel" aria-labelledby="tab-bulk" class="field-group hidden">
+            <textarea id="bulk-textarea" class="textarea scroll" rows="8" aria-describedby="bulk-hint" placeholder="1行に1つずつ書きます&#10;★1等：ペアディナー券, 1&#10;2等：カフェチケット, 2&#10;3等：お菓子セット 5本"></textarea>
+            <p id="bulk-hint" class="field-hint">1行に1つ。本数は「, 3」「* 3」「3本」のように後ろに書きます（書かなければ1本）。行の先頭に ★ を付けると大当たりになります。</p>
+          </div>
+
+          <div id="editor-range-view" role="tabpanel" aria-labelledby="tab-range" class="range-box hidden">
+            <div class="range-grid">
+              <div>
+                <label for="input-range-min">いちばん小さい数</label>
+                <input id="input-range-min" class="input num" type="number" inputmode="numeric" value="1" min="-999999" max="999999">
+              </div>
+              <span class="range-sep">〜</span>
+              <div>
+                <label for="input-range-max">いちばん大きい数</label>
+                <input id="input-range-max" class="input num" type="number" inputmode="numeric" value="100" min="-999999" max="999999">
+              </div>
+            </div>
+            <div id="range-preset-chips" class="chips">
+              <button type="button" class="chip" data-range-min="1" data-range-max="10">1〜10</button>
+              <button type="button" class="chip" data-range-min="1" data-range-max="30">1〜30</button>
+              <button type="button" class="chip" data-range-min="1" data-range-max="75">1〜75（ビンゴ）</button>
+              <button type="button" class="chip" data-range-min="1" data-range-max="100">1〜100</button>
+            </div>
+            <p class="field-hint">決めた範囲の数（整数）から、ランダムに1つ出ます。上の「もどす／もどさない」もそのまま使われます。</p>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label class="check-row">
+            <input id="chk-ask-name" type="checkbox">
+            <span><b>引いた人の名前を記録する</b><br><small>くじを引く前に、名前を入れる欄が出ます</small></span>
+          </label>
+        </div>
+
+        <div class="field-group danger-zone">
+          <p class="field-label">やり直し</p>
+          <button id="btn-reset" type="button" class="btn-danger"></button>
+          <p class="field-hint">引いた記録を消して、すべてのくじを箱に戻します。</p>
+          <p class="field-hint" style="margin-top:8px">KISMET 版 <span id="app-version"></span></p>
+        </div>
+      </div>
+
+      <div class="sheet-foot">
+        <button id="btn-cancel-settings" type="button" class="btn-ghost">キャンセル</button>
+        <button id="btn-save-settings" type="button" class="btn-primary btn-sm">保存する</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 確認 -->
+  <dialog id="confirm-modal" class="modal modal-center" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+    <div class="sheet sheet-confirm">
+      <div id="confirm-icon" class="confirm-icon"></div>
+      <h3 id="confirm-title"></h3>
+      <p id="confirm-message"></p>
+      <div class="confirm-actions">
+        <button id="btn-confirm-cancel" type="button" class="btn-soft" autofocus>やめる</button>
+        <button id="btn-confirm-ok" type="button" class="btn-primary btn-sm">OK</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"><span id="toast-message"></span></div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    const STORAGE_KEY = 'kismet_lottery_state_v2';
+    const LEGACY_KEY = 'kismet_lottery_state_v1';
+    const HISTORY_MAX = 300;
+    const SETS_MAX = 20;
+    const RANGE_LIMIT = 999999;
+    const WITHOUT_RANGE_MAX = 100000;
+    const APP_VERSION = '1.0.0';
+    const IS_DISPLAY = location.hash === '#display';
+    document.getElementById('app-version').textContent = APP_VERSION;
+
+    const reduceMq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    const reduceMotion = () => !!(reduceMq && reduceMq.matches);
+
+    // ---------- アイコン（外部の部品を使わない） ----------
+    const ICONS = {
+      volume: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>',
+      volumeX: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M22 9l-6 6M16 9l6 6"/>',
+      monitor: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
+      sliders: '<path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/>',
+      rotate: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+      chevronsUp: '<path d="m17 11-5-5-5 5"/><path d="m17 18-5-5-5 5"/>',
+      sparkles: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 3v4M21 5h-4"/>',
+      dice: '<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/>',
+      copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+      x: '<path d="M18 6 6 18M6 6l12 12"/>',
+      plus: '<path d="M12 5v14M5 12h14"/>',
+      trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
+      undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+      star: '<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/>',
+      save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/>',
+      back: '<path d="M19 12H5M12 19l-7-7 7-7"/>'
+    };
+    function icon(name, cls) {
+      return `<svg class="ic ${cls || ''}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICONS[name]}</svg>`;
+    }
+
+    const TICKET_PALETTE = [
+      { bg: 'linear-gradient(160deg, #FFE4DC 0%, #F8C5B8 100%)', border: 'rgba(229, 141, 118, 0.7)', tint: 'rgba(255, 214, 200, 0.58)' },
+      { bg: 'linear-gradient(160deg, #FFF1CE 0%, #F7DC9E 100%)', border: 'rgba(217, 173, 88, 0.7)', tint: 'rgba(255, 236, 186, 0.6)' },
+      { bg: 'linear-gradient(160deg, #DBF2E6 0%, #B7E2CE 100%)', border: 'rgba(116, 186, 152, 0.68)', tint: 'rgba(205, 240, 224, 0.58)' },
+      { bg: 'linear-gradient(160deg, #DCECFB 0%, #BAD8F5 100%)', border: 'rgba(122, 168, 216, 0.68)', tint: 'rgba(204, 229, 252, 0.58)' },
+      { bg: 'linear-gradient(160deg, #ECE2FA 0%, #D5C2F2 100%)', border: 'rgba(166, 140, 214, 0.68)', tint: 'rgba(226, 212, 248, 0.58)' },
+      { bg: 'linear-gradient(160deg, #FDE2EC 0%, #F4C0D4 100%)', border: 'rgba(218, 134, 166, 0.68)', tint: 'rgba(250, 212, 228, 0.58)' },
+      { bg: 'linear-gradient(160deg, #FBF0DF 0%, #EED5B3 100%)', border: 'rgba(197, 155, 95, 0.72)', tint: 'rgba(248, 230, 204, 0.6)' }
+    ];
+
+    const PRESETS = {
+      party: { name: 'パーティー景品', mode: 'without', items: [
+        { label: '1等：ペアディナー券', count: 1, special: true },
+        { label: '2等：ギフトセット', count: 2 },
+        { label: '3等：カフェチケット', count: 3 },
+        { label: '参加賞：スイーツ', count: 4 }
+      ] },
+      order: { name: '順番決め', mode: 'without', items: [
+        { label: '1番', count: 1 }, { label: '2番', count: 1 }, { label: '3番', count: 1 },
+        { label: '4番', count: 1 }, { label: '5番', count: 1 }
+      ] },
+      lunch: { name: '今日のランチ', mode: 'with', items: [
+        { label: 'イタリアン', count: 1 }, { label: '和食・定食', count: 1 }, { label: 'カフェ', count: 1 },
+        { label: 'カレー', count: 1 }, { label: 'ラーメン', count: 1 }
+      ] },
+      omikuji: { name: 'おみくじ', mode: 'with', items: [
+        { label: '大吉', count: 2, special: true }, { label: '中吉', count: 3 }, { label: '小吉', count: 3 },
+        { label: '吉', count: 2 }, { label: '末吉', count: 1 }
+      ] }
+    };
+
+    // ---------- 小さな道具 ----------
+    const $ = (id) => document.getElementById(id);
+    function uid(p) { return p + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7); }
+    function clampInt(v, min, max, fallback) {
+      const n = typeof v === 'number' ? Math.trunc(v) : parseInt(v, 10);
+      if (!Number.isFinite(n)) return fallback;
+      return Math.max(min, Math.min(max, n));
+    }
+    function pad2(n) { return String(n).padStart(2, '0'); }
+    function formatTime(d) { return `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`; }
+    function esc(str) {
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    function rangeSize(r) { return r.max - r.min + 1; }
+    function charLen(s) { return Array.from(String(s)).length; }
+
+    // 公平な乱数（0〜n-1）。偏りが出ないよう、余りの部分は引き直す
+    function randInt(n) {
+      if (n <= 1) return 0;
+      const c = window.crypto;
+      if (c && c.getRandomValues) {
+        const RANGE = 0x100000000;
+        const limit = RANGE - (RANGE % n);
+        const buf = new Uint32Array(1);
+        let x;
+        do { c.getRandomValues(buf); x = buf[0]; } while (x >= limit);
+        return x % n;
+      }
+      return Math.floor(Math.random() * n);
+    }
+
+    function itemsFromPreset(p) {
+      return p.items.map(it => ({ id: uid('i'), label: it.label, count: it.count, remaining: it.count, special: !!it.special }));
+    }
+
+    function defaultState() {
+      return {
+        setName: PRESETS.party.name,
+        mode: 'without',
+        sourceType: 'items',
+        rangeConfig: { min: 1, max: 100 },
+        drawnNumbers: [],
+        items: itemsFromPreset(PRESETS.party),
+        history: [],
+        trialCounter: 0,
+        revealedTrial: 0,
+        soundEnabled: true,
+        askName: false,
+        savedSets: []
+      };
+    }
+
+    let state = defaultState();
+
+    // ---------- 保存と読み込み（読み込むときに中身を確かめる） ----------
+    function sanitizeItems(arr, keepRemaining) {
+      if (!Array.isArray(arr)) return [];
+      return arr
+        .filter(it => it && typeof it.label === 'string' && it.label.trim())
+        .slice(0, 200)
+        .map(it => {
+          const count = clampInt(it.count, 1, 999, 1);
+          const remaining = keepRemaining && typeof it.remaining === 'number' ? clampInt(it.remaining, 0, count, count) : count;
+          return {
+            id: typeof it.id === 'string' && it.id ? it.id : uid('i'),
+            label: it.label.trim().slice(0, 60),
+            count,
+            remaining,
+            special: !!it.special
+          };
+        });
+    }
+    function sanitizeRange(r) {
+      let min = clampInt(r && r.min, -RANGE_LIMIT, RANGE_LIMIT, 1);
+      let max = clampInt(r && r.max, -RANGE_LIMIT, RANGE_LIMIT, 100);
+      if (min > max) [min, max] = [max, min];
+      return { min, max };
+    }
+    function sanitizeSet(x) {
+      if (!x || typeof x !== 'object') return null;
+      const sourceType = x.sourceType === 'range' ? 'range' : 'items';
+      const items = sanitizeItems(x.items, false).map(({ label, count, special }) => ({ label, count, special }));
+      if (sourceType === 'items' && items.length === 0) return null;
+      const rangeConfig = sanitizeRange(x.rangeConfig);
+      let mode = x.mode === 'with' ? 'with' : 'without';
+      if (sourceType === 'range' && mode === 'without' && rangeSize(rangeConfig) > WITHOUT_RANGE_MAX) mode = 'with';
+      return {
+        id: typeof x.id === 'string' && x.id ? x.id : uid('s'),
+        name: typeof x.name === 'string' && x.name.trim() ? x.name.trim().slice(0, 40) : 'マイくじ',
+        mode, sourceType, items, rangeConfig
+      };
+    }
+
+    function loadState() {
+      let raw = null;
+      try { raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_KEY); } catch (e) { return; }
+      if (!raw) return;
+      let p;
+      try { p = JSON.parse(raw); } catch (e) { return; }
+      if (!p || typeof p !== 'object') return;
+
+      const s = defaultState();
+      s.setName = typeof p.setName === 'string' && p.setName.trim() ? p.setName.trim().slice(0, 40) : 'カスタムくじ';
+      s.mode = p.mode === 'with' ? 'with' : 'without';
+      s.sourceType = p.sourceType === 'range' ? 'range' : 'items';
+      s.rangeConfig = sanitizeRange(p.rangeConfig);
+      const items = sanitizeItems(p.items, true);
+      s.items = items.length ? items : itemsFromPreset(PRESETS.party);
+      if (s.sourceType === 'range' && s.mode === 'without' && rangeSize(s.rangeConfig) > WITHOUT_RANGE_MAX) s.mode = 'with';
+      if (s.sourceType === 'range' && s.mode === 'without' && Array.isArray(p.drawnNumbers)) {
+        const seen = new Set();
+        p.drawnNumbers.forEach(n => {
+          if (Number.isInteger(n) && n >= s.rangeConfig.min && n <= s.rangeConfig.max) seen.add(n);
+        });
+        s.drawnNumbers = Array.from(seen);
+      }
+      s.history = Array.isArray(p.history)
+        ? p.history.slice(0, HISTORY_MAX).filter(h => h && typeof h.label === 'string').map(h => ({
+            trial: clampInt(h.trial, 1, 1e9, 1),
+            label: String(h.label).slice(0, 60),
+            isNumber: !!h.isNumber,
+            special: !!h.special,
+            time: typeof h.time === 'string' ? h.time.slice(0, 8) : '',
+            name: typeof h.name === 'string' ? h.name.slice(0, 30) : '',
+            mode: h.mode === 'with' ? 'with' : 'without',
+            ref: (typeof h.ref === 'string' || typeof h.ref === 'number') ? h.ref : null
+          }))
+        : [];
+      const maxTrial = s.history.reduce((m, h) => Math.max(m, h.trial), 0);
+      s.trialCounter = Math.max(clampInt(p.trialCounter, 0, 1e9, 0), maxTrial);
+      s.revealedTrial = clampInt(p.revealedTrial, 0, s.trialCounter, s.trialCounter);
+      s.soundEnabled = p.soundEnabled !== false;
+      s.askName = !!p.askName;
+      s.savedSets = Array.isArray(p.savedSets) ? p.savedSets.slice(0, SETS_MAX).map(sanitizeSet).filter(Boolean) : [];
+      state = s;
+    }
+
+    let saveWarned = false;
+    function saveState() {
+      if (state.history.length > HISTORY_MAX) state.history.length = HISTORY_MAX;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        if (!saveWarned) { saveWarned = true; showToast('この端末に保存できませんでした'); }
+      }
+    }
+
+    // ---------- 画面の部品 ----------
+    const el = {
+      app: $('app'),
+      headerSetName: $('header-set-name'),
+      btnSound: $('btn-sound'),
+      btnDisplay: $('btn-display'),
+      btnOpenSettings: $('btn-open-settings'),
+      btnModePill: $('btn-mode-pill'),
+      modeDot: $('mode-dot'),
+      modeLabel: $('mode-label'),
+      poolStatusText: $('pool-status-text'),
+
+      vesselCard: $('vessel-card'),
+      vesselEyebrow: $('vessel-eyebrow'),
+      stageBox: $('stage-box'),
+      boxAssembly: $('box-assembly'),
+      ticketFan: $('ticket-fan'),
+      boxCaption: $('box-caption'),
+      stageReveal: $('stage-reveal'),
+      revealCard: $('reveal-card'),
+      faceFront: $('face-front'),
+      resultTrialTag: $('result-trial-tag'),
+      resultSpecial: $('result-special'),
+      resultName: $('result-name'),
+      resultText: $('result-text'),
+      resultSub: $('result-sub'),
+      stageEmpty: $('stage-empty'),
+      srLive: $('sr-live'),
+
+      nameRow: $('name-row'),
+      inputDrawer: $('input-drawer'),
+      btnShuffle: $('btn-shuffle'),
+      btnDraw: $('btn-draw'),
+      btnDrawIcon: $('btn-draw-icon'),
+      btnDrawLabel: $('btn-draw-label'),
+
+      badgeHistoryCount: $('badge-history-count'),
+      btnUndo: $('btn-undo'),
+      btnCopyHistory: $('btn-copy-history'),
+      historyEmpty: $('history-empty'),
+      historyList: $('history-list'),
+
+      displayView: $('display-view'),
+      displayTitle: $('display-title'),
+      displayLatest: $('display-latest'),
+      displayLatestMeta: $('display-latest-meta'),
+      displayLatestLabel: $('display-latest-label'),
+      displayList: $('display-list'),
+      displayEmpty: $('display-empty'),
+      btnFullscreen: $('btn-fullscreen'),
+
+      settingsModal: $('settings-modal'),
+      btnCloseSettings: $('btn-close-settings'),
+      btnCancelSettings: $('btn-cancel-settings'),
+      btnSaveSettings: $('btn-save-settings'),
+      inputSetName: $('input-set-name'),
+      presetChips: $('preset-chips'),
+      savedSets: $('saved-sets'),
+      btnSaveSet: $('btn-save-set'),
+      editorTotalBadge: $('editor-total-badge'),
+      tabList: $('tab-list'),
+      tabBulk: $('tab-bulk'),
+      tabRange: $('tab-range'),
+      editorListView: $('editor-list-view'),
+      editorBulkView: $('editor-bulk-view'),
+      editorRangeView: $('editor-range-view'),
+      editorItemsContainer: $('editor-items-container'),
+      btnAddItem: $('btn-add-item'),
+      bulkTextarea: $('bulk-textarea'),
+      inputRangeMin: $('input-range-min'),
+      inputRangeMax: $('input-range-max'),
+      rangePresetChips: $('range-preset-chips'),
+      chkAskName: $('chk-ask-name'),
+      btnReset: $('btn-reset'),
+
+      confirmModal: $('confirm-modal'),
+      confirmIcon: $('confirm-icon'),
+      confirmTitle: $('confirm-title'),
+      confirmMessage: $('confirm-message'),
+      btnConfirmCancel: $('btn-confirm-cancel'),
+      btnConfirmOk: $('btn-confirm-ok'),
+
+      toast: $('toast'),
+      toastMessage: $('toast-message'),
+      confettiCanvas: $('confetti-canvas')
+    };
+
+    // 動かないアイコンを入れる
+    el.btnDisplay.innerHTML = icon('monitor');
+    el.btnOpenSettings.innerHTML = icon('sliders', 'ic-sm') + '<span>設定</span>';
+    $('pull-icon').innerHTML = icon('chevronsUp');
+    $('empty-icon').innerHTML = icon('sparkles');
+    el.btnShuffle.innerHTML = icon('dice') + '<span>振る</span>';
+    el.btnUndo.innerHTML = icon('undo', 'ic-sm') + '<span>取り消す</span>';
+    el.btnCopyHistory.innerHTML = icon('copy', 'ic-sm') + '<span>コピー</span>';
+    el.btnCloseSettings.innerHTML = icon('x');
+    el.btnAddItem.innerHTML = icon('plus', 'ic-sm') + '<span>項目を追加</span>';
+    el.btnSaveSet.innerHTML = icon('save', 'ic-sm') + '<span>今の内容をマイくじに保存</span>';
+    el.btnReset.innerHTML = icon('rotate', 'ic-sm') + '<span>くじを最初から引き直す</span>';
+    el.confirmIcon.innerHTML = icon('rotate');
+
+    // ---------- 動きの管理 ----------
+    let viewPhase = 'ready'; // ready | animating | revealed | empty
+    let animTimers = [];
+    let audioCtx = null;
+    let toastTimer = null;
+    let dragState = null;
+    let currentFit = 1;
+    let historyKey = '';
+
+    function clearAnimTimers() { animTimers.forEach(clearTimeout); animTimers = []; }
+    function scheduleTimer(fn, ms) { const id = setTimeout(fn, ms); animTimers.push(id); return id; }
+    function triggerHaptic(pattern) { try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) {} }
+
+    function showToast(msg) {
+      if (toastTimer) clearTimeout(toastTimer);
+      el.toastMessage.textContent = msg;
+      el.toast.classList.add('is-show');
+      toastTimer = setTimeout(() => el.toast.classList.remove('is-show'), 2400);
+    }
+
+    // ---------- 音 ----------
+    function ensureAudio() {
+      if (!state.soundEnabled) return null;
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return null;
+        if (!audioCtx) audioCtx = new Ctx();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        return audioCtx;
+      } catch (e) { return null; }
+    }
+
+    function playSlideSound() {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      try {
+        const duration = 0.22;
+        const size = Math.floor(ctx.sampleRate * duration);
+        const buffer = ctx.createBuffer(1, size, ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < size; i++) data[i] = (Math.random() * 2 - 1) * Math.sin((i / size) * Math.PI);
+        const src = ctx.createBufferSource();
+        src.buffer = buffer;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(1050, ctx.currentTime);
+        filter.frequency.exponentialRampToValueAtTime(2400, ctx.currentTime + duration);
+        filter.Q.value = 1.6;
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.001, ctx.currentTime);
+        gain.gain.linearRampToValueAtTime(0.085, ctx.currentTime + 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+        src.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+        src.start();
+      } catch (e) {}
+    }
+
+    function playShakeSound() {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        [0, 0.09, 0.19, 0.3].forEach((offset, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          const freq = 240 + (idx % 2) * 70 + Math.random() * 30;
+          osc.frequency.setValueAtTime(freq, now + offset);
+          osc.frequency.exponentialRampToValueAtTime(freq * 0.6, now + offset + 0.055);
+          gain.gain.setValueAtTime(0.04, now + offset);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.06);
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(now + offset); osc.stop(now + offset + 0.065);
+        });
+      } catch (e) {}
+    }
+
+    function playRevealChime(special) {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        const notes = special
+          ? [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5, 1318.51, 1567.98, 2093.0]
+          : [523.25, 659.25, 783.99, 1046.5, 1318.51];
+        const step = special ? 0.075 : 0.048;
+        notes.forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          const start = now + i * step;
+          osc.frequency.setValueAtTime(freq, start);
+          const peak = Math.max(0.025, 0.07 - i * (special ? 0.004 : 0.007));
+          gain.gain.setValueAtTime(0.0001, start);
+          gain.gain.linearRampToValueAtTime(peak, start + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + (special ? 1.2 : 0.9));
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(start); osc.stop(start + (special ? 1.25 : 0.95));
+        });
+      } catch (e) {}
+    }
+
+    // ---------- 紙吹雪（自前） ----------
+    let confettiParts = [];
+    let confettiRaf = 0;
+    function fireConfetti(big) {
+      if (reduceMotion()) return;
+      const canvas = el.confettiCanvas;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      if (!confettiRaf) {
+        canvas.width = W * dpr; canvas.height = H * dpr;
+        canvas.style.display = 'block';
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      const colors = ['#F2A58B', '#F7DC9E', '#A8DFC6', '#A8D0F5', '#D5C2F2', '#F4B6CE', '#D4A56A', '#E0A93B'];
+      const n = big ? 160 : 64;
+      for (let i = 0; i < n; i++) {
+        const a = (-90 + (Math.random() - 0.5) * (big ? 150 : 90)) * Math.PI / 180;
+        const sp = (big ? 9 : 7) + Math.random() * (big ? 9 : 5);
+        confettiParts.push({
+          x: W / 2 + (big ? (Math.random() - 0.5) * W * 0.4 : 0), y: H * 0.44,
+          vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+          w: 6 + Math.random() * 5, h: 8 + Math.random() * 6,
+          rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.3,
+          color: colors[i % colors.length], life: 0, max: 90 + Math.random() * (big ? 90 : 60)
+        });
+      }
+      if (confettiRaf) return;
+      const step = () => {
+        ctx.clearRect(0, 0, W, H);
+        confettiParts = confettiParts.filter(p => p.life < p.max);
+        confettiParts.forEach(p => {
+          p.life++; p.vy += 0.22; p.vx *= 0.985; p.vy *= 0.985;
+          p.x += p.vx; p.y += p.vy; p.rot += p.vr;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, 1 - p.life / p.max);
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.life * 0.15 + p.rot)));
+          ctx.restore();
+        });
+        if (confettiParts.length) {
+          confettiRaf = requestAnimationFrame(step);
+        } else {
+          confettiRaf = 0;
+          ctx.clearRect(0, 0, W, H);
+          canvas.style.display = 'none';
+        }
+      };
+      confettiRaf = requestAnimationFrame(step);
+    }
+
+    // ---------- くじの数 ----------
+    function unitLabel() { return state.sourceType === 'range' ? '個' : '本'; }
+    function getTotal() {
+      return state.sourceType === 'range' ? rangeSize(state.rangeConfig) : state.items.reduce((s, it) => s + it.count, 0);
+    }
+    function getActive() {
+      if (state.mode === 'with') return getTotal();
+      if (state.sourceType === 'range') return Math.max(0, getTotal() - state.drawnNumbers.length);
+      return state.items.reduce((s, it) => s + it.remaining, 0);
+    }
+    function isDepleted() { return state.mode === 'without' && getActive() === 0; }
+    function hasProgress() { return state.history.length > 0 || (state.mode === 'without' && getActive() < getTotal()); }
+
+    function pickNextOutcome() {
+      if (state.sourceType === 'range') {
+        const { min, max } = state.rangeConfig;
+        const total = max - min + 1;
+        if (total <= 0) return null;
+        if (state.mode === 'with') {
+          const num = min + randInt(total);
+          return { label: String(num), isNumber: true, special: false, ref: num, commit: () => {} };
+        }
+        const drawn = new Set(state.drawnNumbers);
+        if (total - drawn.size <= 0) return null;
+        let chosen;
+        if (drawn.size < total * 0.5) {
+          do { chosen = min + randInt(total); } while (drawn.has(chosen));
+        } else {
+          const pool = [];
+          for (let n = min; n <= max; n++) if (!drawn.has(n)) pool.push(n);
+          chosen = pool[randInt(pool.length)];
+        }
+        return { label: String(chosen), isNumber: true, special: false, ref: chosen, commit: () => { state.drawnNumbers.push(chosen); } };
+      }
+
+      const weightOf = (it) => state.mode === 'with' ? it.count : it.remaining;
+      const available = state.items.filter(it => weightOf(it) > 0);
+      const totalWeight = available.reduce((s, it) => s + weightOf(it), 0);
+      if (totalWeight <= 0) return null;
+      let r = randInt(totalWeight);
+      let chosenItem = available[available.length - 1];
+      for (const it of available) {
+        const w = weightOf(it);
+        if (r < w) { chosenItem = it; break; }
+        r -= w;
+      }
+      return {
+        label: chosenItem.label, isNumber: false, special: !!chosenItem.special, ref: chosenItem.id,
+        commit: () => { if (state.mode === 'without') chosenItem.remaining = Math.max(0, chosenItem.remaining - 1); }
+      };
+    }
+
+    // ---------- 結果カード（1か所にまとめる） ----------
+    function resultSizeClass(entry) {
+      if (entry.isNumber) return 'is-number';
+      const len = charLen(entry.label);
+      if (len <= 6) return 'size-xl';
+      if (len <= 14) return 'size-l';
+      if (len <= 30) return 'size-m';
+      return 'size-s';
+    }
+    function resultSubText(entry) {
+      if (entry.mode === 'with') return `${entry.time} ・ もどすくじ`;
+      const a = getActive();
+      const u = unitLabel();
+      return a === 0 ? `最後の1${u}でした ・ これでおしまい` : `のこり ${a.toLocaleString()} ${u}`;
+    }
+    function fillResultCard(entry) {
+      el.resultTrialTag.textContent = `#${pad2(entry.trial)}`;
+      el.resultSpecial.innerHTML = icon('star', 'ic-star') + '<span>大当たり！</span>';
+      el.resultSpecial.classList.toggle('hidden', !entry.special);
+      el.resultName.textContent = entry.name ? `${entry.name} さん` : '';
+      el.resultName.classList.toggle('hidden', !entry.name);
+      el.resultText.textContent = entry.label;
+      el.resultText.className = 'result-text ' + resultSizeClass(entry);
+      el.resultSub.textContent = resultSubText(entry);
+      el.faceFront.classList.toggle('is-special', !!entry.special);
+    }
+
+    // ---------- くじ札 ----------
+    function renderTicketFan() {
+      const active = getActive();
+      const visibleCount = state.mode === 'without' ? Math.min(7, active) : Math.min(7, Math.max(3, getTotal()));
+      el.ticketFan.innerHTML = '';
+      if (visibleCount <= 0) return;
+      const spread = visibleCount === 1 ? 0 : Math.min(34, (visibleCount - 1) * 6.8);
+      const startAngle = -spread / 2;
+      const stepAngle = visibleCount > 1 ? spread / (visibleCount - 1) : 0;
+      const frag = document.createDocumentFragment();
+      for (let i = 0; i < visibleCount; i++) {
+        const angle = startAngle + stepAngle * i;
+        const dist = Math.abs(i - (visibleCount - 1) / 2);
+        const baseY = dist * 5.5;
+        const baseX = (i - (visibleCount - 1) / 2) * 20;
+        const pIdx = i % TICKET_PALETTE.length;
+        const palette = TICKET_PALETTE[pIdx];
+        const t = document.createElement('div');
+        t.className = 'ticket';
+        t.dataset.paletteIdx = String(pIdx);
+        t.dataset.baseX = String(baseX);
+        t.dataset.baseY = String(baseY);
+        t.dataset.angle = String(angle);
+        t.style.setProperty('--ticket-bg', palette.bg);
+        t.style.setProperty('--ticket-border', palette.border);
+        t.style.zIndex = String(10 + i);
+        t.style.transform = `translate3d(${baseX}px, ${baseY}px, 0) rotate(${angle}deg)`;
+        t.innerHTML = `
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" style="pointer-events:none">
+            <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" stroke="#FFFFFF" stroke-width="1.35" fill="rgba(255,255,255,0.6)"/>
+          </svg>
+          <span class="t-line"></span>
+          <span class="t-dots"><i></i><i></i><i></i></span>`;
+        frag.appendChild(t);
+      }
+      el.ticketFan.appendChild(frag);
+    }
+
+    // ---------- ボタンの状態 ----------
+    function setDrawButton(label, iconName, disabled) {
+      el.btnDrawLabel.textContent = label;
+      el.btnDrawIcon.innerHTML = iconName ? icon(iconName) : '';
+      el.btnDraw.disabled = !!disabled;
+    }
+
+    // ---------- 記録 ----------
+    function renderHistory() {
+      const key = `${state.history.length}:${state.history[0] ? state.history[0].trial : 0}`;
+      el.badgeHistoryCount.textContent = String(state.history.length);
+      if (key === historyKey) return;
+      historyKey = key;
+      if (state.history.length === 0) {
+        el.historyEmpty.classList.remove('hidden');
+        el.historyList.classList.add('hidden');
+        el.historyList.innerHTML = '';
+        return;
+      }
+      el.historyEmpty.classList.add('hidden');
+      el.historyList.classList.remove('hidden');
+      el.historyList.innerHTML = state.history.map((e, i) => `
+        <li class="h-item ${i === 0 ? 'is-latest' : ''}">
+          <span class="h-trial serif num">#${pad2(e.trial)}</span>
+          <span class="h-main">
+            ${e.special ? icon('star', 'ic-star') : ''}
+            ${e.name ? `<span class="h-name">${esc(e.name)}</span>` : ''}
+            <span class="h-label">${esc(e.label)}</span>
+          </span>
+          <span class="h-time num">${esc(e.time)}</span>
+        </li>`).join('');
+    }
+
+    // ---------- 画面全体 ----------
+    function render() {
+      const total = getTotal();
+      const active = getActive();
+      const depleted = isDepleted();
+      const u = unitLabel();
+
+      if (depleted && viewPhase === 'ready') viewPhase = 'empty';
+      if (!depleted && viewPhase === 'empty') viewPhase = 'ready';
+
+      el.headerSetName.textContent = state.setName;
+      if (state.mode === 'without') {
+        el.modeLabel.textContent = 'もどさない（同じのは出ない）';
+        el.modeDot.classList.remove('is-with');
+        el.poolStatusText.textContent = `のこり ${active.toLocaleString()} / ${total.toLocaleString()} ${u}`;
+      } else {
+        el.modeLabel.textContent = 'もどす（同じのが出ることも）';
+        el.modeDot.classList.add('is-with');
+        el.poolStatusText.textContent = `ぜんぶで ${total.toLocaleString()} ${u}`;
+      }
+
+      el.btnSound.innerHTML = icon(state.soundEnabled ? 'volume' : 'volumeX');
+      el.btnSound.classList.toggle('is-off', !state.soundEnabled);
+      el.btnSound.setAttribute('aria-pressed', state.soundEnabled ? 'true' : 'false');
+      el.btnSound.title = state.soundEnabled ? '効果音：オン' : '効果音：オフ';
+
+      el.nameRow.classList.toggle('hidden', !(state.askName && !depleted));
+      el.vesselCard.classList.remove('is-special');
+
+      if (viewPhase === 'ready') {
+        el.vesselCard.classList.remove('is-drawing', 'is-revealed');
+        el.vesselEyebrow.textContent = 'くじをひこう';
+        el.stageBox.classList.remove('hidden');
+        el.stageReveal.classList.add('hidden');
+        el.stageEmpty.classList.add('hidden');
+        el.boxCaption.textContent = state.mode === 'without'
+          ? `箱の中に ${active.toLocaleString()} ${u}`
+          : (state.sourceType === 'range' ? `${state.rangeConfig.min} 〜 ${state.rangeConfig.max}` : '中身はひみつ');
+        renderTicketFan();
+        el.btnShuffle.disabled = false;
+        setDrawButton('くじを引く', 'sparkles', false);
+      } else if (viewPhase === 'animating') {
+        el.btnShuffle.disabled = true;
+        setDrawButton('ひいています…', null, true);
+      } else if (viewPhase === 'revealed') {
+        el.vesselCard.classList.remove('is-drawing');
+        el.vesselCard.classList.add('is-revealed');
+        el.stageBox.classList.add('hidden');
+        el.stageEmpty.classList.add('hidden');
+        el.stageReveal.classList.remove('hidden');
+        const latest = state.history[0];
+        if (latest) {
+          el.vesselEyebrow.textContent = latest.special ? '大当たり！' : 'けっか';
+          el.vesselCard.classList.toggle('is-special', !!latest.special);
+          fillResultCard(latest);
+          el.revealCard.classList.add('is-flipped');
+        }
+        el.btnShuffle.disabled = depleted;
+        if (depleted) setDrawButton('最初から引き直す', 'rotate', false);
+        else setDrawButton('箱にもどる', 'back', false);
+      } else if (viewPhase === 'empty') {
+        el.vesselCard.classList.remove('is-drawing', 'is-revealed');
+        el.vesselEyebrow.textContent = 'おしまい';
+        el.stageBox.classList.add('hidden');
+        el.stageReveal.classList.add('hidden');
+        el.stageEmpty.classList.remove('hidden');
+        el.btnShuffle.disabled = true;
+        setDrawButton('最初から引き直す', 'rotate', false);
+      }
+
+      el.btnUndo.disabled = state.history.length === 0 || viewPhase === 'animating';
+      el.btnCopyHistory.disabled = state.history.length === 0;
+      renderHistory();
+    }
+
+    // ---------- 引く ----------
+    function executeDraw(chosenTicket) {
+      if (viewPhase !== 'ready') return;
+      const outcome = pickNextOutcome();
+      if (!outcome) {
+        showToast('くじの中身を設定してください');
+        openSettings();
+        return;
+      }
+
+      ensureAudio();
+      clearAnimTimers();
+      viewPhase = 'animating';
+      const rm = reduceMotion();
+      el.vesselCard.classList.add('is-drawing');
+      el.vesselEyebrow.textContent = 'ひいています…';
+      el.btnShuffle.disabled = true;
+      el.btnUndo.disabled = true;
+      setDrawButton('ひいています…', null, true);
+
+      const tickets = Array.from(el.ticketFan.querySelectorAll('.ticket'));
+      const target = chosenTicket || tickets[randInt(tickets.length)];
+      const pIdx = target ? (parseInt(target.dataset.paletteIdx, 10) || 0) : 0;
+      const palette = TICKET_PALETTE[pIdx % TICKET_PALETTE.length];
+      el.revealCard.style.setProperty('--reveal-back-bg', palette.bg);
+      el.faceFront.style.setProperty('--reveal-tint', palette.tint);
+
+      playSlideSound();
+      triggerHaptic(14);
+
+      if (target) {
+        target.classList.remove('is-dragging');
+        target.classList.add('is-pulling-out');
+        target.style.transform = 'translate3d(0px, -135px, 0) rotate(0deg) scale(1.12)';
+        tickets.forEach(t => { if (t !== target) t.style.opacity = '0.35'; });
+      }
+
+      const name = state.askName ? el.inputDrawer.value.trim().slice(0, 30) : '';
+      outcome.commit();
+      state.trialCounter += 1;
+      const entry = {
+        trial: state.trialCounter,
+        label: outcome.label,
+        isNumber: outcome.isNumber,
+        special: outcome.special,
+        time: formatTime(new Date()),
+        name,
+        mode: state.mode,
+        ref: outcome.ref
+      };
+      state.history.unshift(entry);
+      saveState();
+      if (state.askName) el.inputDrawer.value = '';
+
+      scheduleTimer(() => {
+        el.stageBox.classList.add('hidden');
+        el.stageEmpty.classList.add('hidden');
+        el.stageReveal.classList.remove('hidden');
+        el.revealCard.classList.remove('is-flipped');
+        fillResultCard(entry);
+        void el.revealCard.offsetWidth;
+
+        scheduleTimer(() => {
+          el.revealCard.classList.add('is-flipped');
+          playRevealChime(entry.special);
+          triggerHaptic(entry.special ? [20, 40, 20, 40, 60] : [18, 36, 26]);
+          fireConfetti(entry.special);
+          if (entry.special) scheduleTimer(() => fireConfetti(true), 450);
+
+          scheduleTimer(() => {
+            viewPhase = 'revealed';
+            state.revealedTrial = entry.trial;
+            saveState();
+            render();
+            el.srLive.textContent = `${entry.name ? entry.name + 'さん、' : ''}結果は「${entry.label}」です。${entry.special ? '大当たり！' : ''}`;
+          }, rm ? 0 : 600);
+        }, rm ? 0 : 120);
+      }, rm ? 0 : 420);
+    }
+
+    function returnToBox() {
+      if (viewPhase === 'animating') return;
+      viewPhase = 'ready';
+      render();
+      playSlideSound();
+    }
+
+    function handleShuffle() {
+      if (viewPhase === 'animating' || isDepleted()) return;
+      if (viewPhase === 'revealed') { viewPhase = 'ready'; render(); }
+      ensureAudio();
+      playShakeSound();
+      triggerHaptic([10, 45, 10, 45, 12]);
+      el.boxAssembly.classList.remove('is-shaking');
+      void el.boxAssembly.offsetWidth;
+      el.boxAssembly.classList.add('is-shaking');
+      const tickets = Array.from(el.ticketFan.querySelectorAll('.ticket'));
+      tickets.forEach(t => {
+        const bx = parseFloat(t.dataset.baseX) || 0;
+        const by = parseFloat(t.dataset.baseY) || 0;
+        const a = parseFloat(t.dataset.angle) || 0;
+        t.style.transform = `translate3d(${bx}px, ${by + (Math.random() - 0.5) * 14}px, 0) rotate(${a + (Math.random() - 0.5) * 5}deg)`;
+      });
+      scheduleTimer(() => {
+        el.boxAssembly.classList.remove('is-shaking');
+        tickets.forEach(t => {
+          t.style.transform = `translate3d(${t.dataset.baseX}px, ${t.dataset.baseY}px, 0) rotate(${t.dataset.angle}deg)`;
+        });
+      }, 500);
+    }
+
+    function handlePrimary() {
+      if (viewPhase === 'animating') return;
+      if (isDepleted()) { requestReset(); return; }
+      if (viewPhase === 'revealed') { returnToBox(); return; }
+      executeDraw(null);
+    }
+
+    // ---------- くじ札をつまむ（タップでも、上にひっぱっても引ける） ----------
+    el.ticketFan.addEventListener('pointerdown', (e) => {
+      if (viewPhase !== 'ready') return;
+      const ticket = e.target.closest('.ticket');
+      if (!ticket) return;
+      e.preventDefault();
+      ensureAudio();
+      try { ticket.setPointerCapture(e.pointerId); } catch (err) {}
+      ticket.classList.add('is-dragging');
+      triggerHaptic(8);
+      dragState = {
+        ticket, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY,
+        baseX: parseFloat(ticket.dataset.baseX) || 0,
+        baseY: parseFloat(ticket.dataset.baseY) || 0,
+        angle: parseFloat(ticket.dataset.angle) || 0,
+        moved: false, pullY: 0, thresholdHit: false
+      };
+    });
+
+    el.ticketFan.addEventListener('pointermove', (e) => {
+      if (!dragState || e.pointerId !== dragState.pointerId) return;
+      const dx = (e.clientX - dragState.startX) / currentFit;
+      const dy = (e.clientY - dragState.startY) / currentFit;
+      if (Math.hypot(dx, dy) > 8) dragState.moved = true;
+      const pullY = dy < 0 ? Math.max(-130, dy) : Math.min(12, dy * 0.25);
+      dragState.pullY = pullY;
+      const progress = Math.min(1, Math.max(0, -pullY / 60));
+      const angle = dragState.angle * (1 - progress * 0.85);
+      const scale = 1 + progress * 0.08;
+      dragState.ticket.style.transform = `translate3d(${dragState.baseX + dx * 0.22}px, ${dragState.baseY + pullY}px, 0) rotate(${angle}deg) scale(${scale})`;
+      if (pullY <= -30 && !dragState.thresholdHit) { dragState.thresholdHit = true; triggerHaptic(16); }
+    });
+
+    function finishPointer(e, cancelled) {
+      if (!dragState || e.pointerId !== dragState.pointerId) return;
+      const ds = dragState;
+      dragState = null;
+      try { if (ds.ticket.hasPointerCapture(e.pointerId)) ds.ticket.releasePointerCapture(e.pointerId); } catch (err) {}
+      ds.ticket.classList.remove('is-dragging');
+      const snapBack = () => { ds.ticket.style.transform = `translate3d(${ds.baseX}px, ${ds.baseY}px, 0) rotate(${ds.angle}deg)`; };
+      if (cancelled) { snapBack(); return; }
+      if (!ds.moved || ds.pullY <= -30) executeDraw(ds.ticket);
+      else snapBack();
+    }
+    el.ticketFan.addEventListener('pointerup', (e) => finishPointer(e, false));
+    el.ticketFan.addEventListener('pointercancel', (e) => finishPointer(e, true));
+
+    // ---------- 画面の幅に合わせて箱を縮める ----------
+    function updateFit() {
+      const w = el.vesselCard.clientWidth - 32;
+      if (w <= 0) return;
+      currentFit = Math.min(1, w / 292);
+      document.documentElement.style.setProperty('--fit', currentFit.toFixed(3));
+    }
+    if (window.ResizeObserver) new ResizeObserver(updateFit).observe(el.vesselCard);
+    else window.addEventListener('resize', updateFit);
+
+    // ---------- ダイアログ（Tab が外へ出ない・閉じたら元の場所へ戻る） ----------
+    const dialogReturn = new Map();
+    const dialogTimers = new Map();
+    function openDialog(dlg) {
+      clearTimeout(dialogTimers.get(dlg));
+      if (dlg.open) { dlg.classList.add('is-open'); return; }
+      dialogReturn.set(dlg, document.activeElement);
+      dlg.showModal();
+      document.body.classList.add('has-dialog');
+      requestAnimationFrame(() => requestAnimationFrame(() => dlg.classList.add('is-open')));
+    }
+    function closeDialog(dlg) {
+      if (!dlg.open) return;
+      dlg.classList.remove('is-open');
+      const done = () => {
+        if (dlg.open) dlg.close();
+        if (!document.querySelector('dialog[open]')) document.body.classList.remove('has-dialog');
+        const f = dialogReturn.get(dlg);
+        if (f && typeof f.focus === 'function' && document.contains(f)) f.focus();
+      };
+      if (reduceMotion()) done();
+      else dialogTimers.set(dlg, setTimeout(done, 220));
+    }
+
+    // 確認の小窓（結果を Promise で返す）
+    let confirmResolve = null;
+    function confirmDialog({ title, message, okLabel }) {
+      el.confirmTitle.textContent = title;
+      el.confirmMessage.textContent = message;
+      el.btnConfirmOk.textContent = okLabel || 'OK';
+      if (confirmResolve) confirmResolve(false);
+      return new Promise(resolve => {
+        confirmResolve = resolve;
+        openDialog(el.confirmModal);
+        el.btnConfirmCancel.focus();
+      });
+    }
+    function finishConfirm(value) {
+      const r = confirmResolve;
+      confirmResolve = null;
+      closeDialog(el.confirmModal);
+      if (r) r(value);
+    }
+    el.btnConfirmCancel.addEventListener('click', () => finishConfirm(false));
+    el.btnConfirmOk.addEventListener('click', () => finishConfirm(true));
+    el.confirmModal.addEventListener('cancel', (e) => { e.preventDefault(); finishConfirm(false); });
+    el.confirmModal.addEventListener('click', (e) => { if (e.target === el.confirmModal) finishConfirm(false); });
+
+    // ---------- やり直し・取り消し ----------
+    async function requestReset() {
+      if (viewPhase === 'animating') return false;
+      const n = state.history.length;
+      const ok = await confirmDialog({
+        title: 'くじを最初から引き直しますか？',
+        message: n
+          ? `引いた記録 ${n} 件を消して、すべてのくじを箱に戻します。\n記録を残したいときは、先に「コピー」してください。`
+          : 'すべてのくじを箱に戻します。',
+        okLabel: '引き直す'
+      });
+      if (!ok) return false;
+      performReset();
+      return true;
+    }
+
+    function performReset() {
+      clearAnimTimers();
+      state.items.forEach(it => { it.remaining = it.count; });
+      state.drawnNumbers = [];
+      state.history = [];
+      state.trialCounter = 0;
+      state.revealedTrial = 0;
+      viewPhase = 'ready';
+      el.revealCard.classList.remove('is-flipped');
+      saveState();
+      render();
+      showToast('くじを箱に戻しました');
+    }
+
+    async function undoLast() {
+      if (viewPhase === 'animating') return;
+      const e = state.history[0];
+      if (!e) return;
+      const ok = await confirmDialog({
+        title: 'いちばん新しい1回を取り消しますか？',
+        message: `#${pad2(e.trial)}「${e.label}」を記録から消して、くじを箱に戻します。`,
+        okLabel: '取り消す'
+      });
+      if (!ok || state.history[0] !== e) return;
+      if (e.mode === 'without' && state.mode === 'without') {
+        if (state.sourceType === 'range' && e.isNumber) {
+          const i = state.drawnNumbers.lastIndexOf(Number(e.ref));
+          if (i >= 0) state.drawnNumbers.splice(i, 1);
+        } else {
+          const it = state.items.find(x => x.id === e.ref) || state.items.find(x => x.label === e.label && x.remaining < x.count);
+          if (it) it.remaining = Math.min(it.count, it.remaining + 1);
+        }
+      }
+      state.history.shift();
+      state.trialCounter = Math.max(0, state.trialCounter - 1);
+      state.revealedTrial = Math.min(state.revealedTrial, state.trialCounter);
+      viewPhase = 'ready';
+      el.revealCard.classList.remove('is-flipped');
+      saveState();
+      render();
+      showToast(`「${e.label}」を取り消しました`);
+    }
+
+    // ---------- コピー ----------
+    function copyHistory() {
+      if (state.history.length === 0) { showToast('コピーする記録がありません'); return; }
+      const lines = [
+        `【${state.setName}】くじの結果（${state.mode === 'without' ? 'もどさない' : 'もどす'}）`,
+        ...state.history.slice().reverse().map(h => `#${h.trial} ${h.name ? h.name + ' → ' : ''}${h.special ? '★' : ''}${h.label}（${h.time}）`)
+      ];
+      const text = lines.join('\n');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast('記録をコピーしました')).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+    function fallbackCopy(text) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast(ok ? '記録をコピーしました' : 'コピーできませんでした');
+      } catch (e) {
+        showToast('コピーできませんでした');
+      }
+    }
+
+    // ---------- 設定 ----------
+    let draftMode = 'without';
+    let draftView = 'list'; // list | bulk | range
+    let draftItems = [];
+
+    function draftModeInputs() { return Array.from(document.querySelectorAll('input[name="draft-mode"]')); }
+    function setDraftModeUI() { draftModeInputs().forEach(r => { r.checked = r.value === draftMode; }); }
+
+    function openSettings() {
+      if (viewPhase === 'animating') return;
+      draftMode = state.mode;
+      draftView = state.sourceType === 'range' ? 'range' : 'list';
+      draftItems = state.items.map(it => ({ id: it.id, label: it.label, count: it.count, special: !!it.special }));
+      el.inputSetName.value = state.setName;
+      el.inputRangeMin.value = String(state.rangeConfig.min);
+      el.inputRangeMax.value = String(state.rangeConfig.max);
+      el.chkAskName.checked = state.askName;
+      setDraftModeUI();
+      renderEditorView();
+      renderDraftItems();
+      renderSavedSets();
+      openDialog(el.settingsModal);
+    }
+    function closeSettings() { closeDialog(el.settingsModal); }
+
+    function bulkTextFromItems(items) {
+      return items.map(it => `${it.special ? '★' : ''}${it.label}${it.count > 1 ? ', ' + it.count : ''}`).join('\n');
+    }
+
+    function renderEditorView() {
+      const tabs = [[el.tabList, 'list', el.editorListView], [el.tabBulk, 'bulk', el.editorBulkView], [el.tabRange, 'range', el.editorRangeView]];
+      tabs.forEach(([tab, key, panel]) => {
+        const on = draftView === key;
+        tab.setAttribute('aria-selected', on ? 'true' : 'false');
+        tab.tabIndex = on ? 0 : -1;
+        panel.classList.toggle('hidden', !on);
+      });
+      if (draftView === 'bulk') el.bulkTextarea.value = bulkTextFromItems(draftItems);
+      updateEditorTotalBadge();
+    }
+
+    const FW_DIGITS = /[０-９]/g;
+    function toHalfDigits(s) { return s.replace(FW_DIGITS, d => String.fromCharCode(d.charCodeAt(0) - 0xFEE0)); }
+    function parseBulkText(text) {
+      const items = [];
+      let skipped = 0;
+      text.split(/\r?\n/).forEach((raw, idx) => {
+        let line = raw.trim();
+        if (!line) return;
+        let special = false;
+        if (/^[★☆]/.test(line)) { special = line[0] === '★'; line = line.slice(1).trim(); }
+        let label = line;
+        let count = 1;
+        const m1 = line.match(/^(.+?)\s*[,，、*＊×]\s*([0-9０-９]+)\s*(?:本|個|枚|口|つ)?$/);
+        const m2 = line.match(/^(.+?)\s+([0-9０-９]+)\s*(?:本|個|枚|口|つ)$/);
+        const m = m1 || m2;
+        if (m) {
+          label = m[1].trim();
+          count = parseInt(toHalfDigits(m[2]), 10);
+        }
+        if (!label) return;
+        if (!Number.isFinite(count) || count <= 0) { skipped++; return; }
+        items.push({ id: 'b_' + idx + '_' + Date.now().toString(36), label: label.slice(0, 60), count: Math.min(999, count), special });
+      });
+      return { items, skipped };
+    }
+
+    function parseRangeDraft() {
+      const rawMin = parseInt(el.inputRangeMin.value, 10);
+      const rawMax = parseInt(el.inputRangeMax.value, 10);
+      if (!Number.isFinite(rawMin) || !Number.isFinite(rawMax)) return null;
+      const min = Math.max(-RANGE_LIMIT, Math.min(RANGE_LIMIT, Math.min(rawMin, rawMax)));
+      const max = Math.max(-RANGE_LIMIT, Math.min(RANGE_LIMIT, Math.max(rawMin, rawMax)));
+      return { min, max, count: max - min + 1 };
+    }
+
+    function updateEditorTotalBadge() {
+      if (draftView === 'range') {
+        const r = parseRangeDraft();
+        if (!r) el.editorTotalBadge.textContent = '数字を入れてください';
+        else if (draftMode === 'without' && r.count > WITHOUT_RANGE_MAX) el.editorTotalBadge.textContent = 'もどさないくじは10万通りまで';
+        else el.editorTotalBadge.textContent = `計 ${r.count.toLocaleString()} 通り`;
+        return;
+      }
+      if (draftView === 'bulk') {
+        const { items, skipped } = parseBulkText(el.bulkTextarea.value);
+        const total = items.reduce((s, it) => s + it.count, 0);
+        el.editorTotalBadge.textContent = `計 ${total} 本` + (skipped ? `（本数0の ${skipped} 行は入れません）` : '');
+        return;
+      }
+      const total = draftItems.reduce((s, it) => s + (clampInt(it.count, 1, 999, 1)), 0);
+      el.editorTotalBadge.textContent = `計 ${total} 本`;
+    }
+
+    function renderDraftItems() {
+      el.editorItemsContainer.innerHTML = draftItems.map((it, idx) => `
+        <div class="editor-row" data-idx="${idx}">
+          <button type="button" class="star-toggle" data-role="star" aria-pressed="${it.special ? 'true' : 'false'}" aria-label="大当たりにする" title="大当たりにする">${icon('star')}</button>
+          <input type="text" class="input" data-role="label" value="${esc(it.label)}" placeholder="項目名" maxlength="60" aria-label="${idx + 1}番目の項目名">
+          <div class="stepper">
+            <button type="button" data-role="dec" aria-label="本数を減らす">−</button>
+            <input type="number" inputmode="numeric" data-role="count" value="${clampInt(it.count, 1, 999, 1)}" min="1" max="999" class="num" aria-label="本数">
+            <button type="button" data-role="inc" aria-label="本数を増やす">＋</button>
+          </div>
+          <button type="button" class="del-btn" data-role="remove" aria-label="この項目を消す">${icon('trash', 'ic-sm')}</button>
+        </div>`).join('');
+      updateEditorTotalBadge();
+    }
+
+    // 下書きから「くじの形」を作る（保存とマイくじで共用）
+    function readDraftConfig() {
+      const name = el.inputSetName.value.trim().slice(0, 40);
+      if (draftView === 'range') {
+        const r = parseRangeDraft();
+        if (!r) return { ok: false, error: '小さい数と大きい数を、数字で入れてください' };
+        if (draftMode === 'without' && r.count > WITHOUT_RANGE_MAX) return { ok: false, error: 'もどさないくじは、10万通りまでにしてください' };
+        return { ok: true, config: { name: name || `数字くじ（${r.min}〜${r.max}）`, mode: draftMode, sourceType: 'range', rangeConfig: { min: r.min, max: r.max }, items: [] } };
+      }
+      const items = draftView === 'bulk'
+        ? parseBulkText(el.bulkTextarea.value).items
+        : draftItems
+            .map(it => ({ id: it.id, label: String(it.label || '').trim().slice(0, 60), count: clampInt(it.count, 1, 999, 1), special: !!it.special }))
+            .filter(it => it.label.length > 0);
+      if (items.length === 0) return { ok: false, error: 'くじの中身を1つ以上入れてください' };
+      return { ok: true, config: { name: name || 'カスタムくじ', mode: draftMode, sourceType: 'items', rangeConfig: { ...state.rangeConfig }, items } };
+    }
+
+    function isConfigChanged(c) {
+      if (c.mode !== state.mode || c.sourceType !== state.sourceType) return true;
+      if (c.sourceType === 'range') return c.rangeConfig.min !== state.rangeConfig.min || c.rangeConfig.max !== state.rangeConfig.max;
+      return c.items.length !== state.items.length ||
+        c.items.some((it, i) => it.label !== state.items[i].label || it.count !== state.items[i].count);
+    }
+
+    async function saveSettings() {
+      const r = readDraftConfig();
+      if (!r.ok) { showToast(r.error); return; }
+      const c = r.config;
+      const changed = isConfigChanged(c);
+      if (changed && hasProgress()) {
+        const n = state.history.length;
+        const ok = await confirmDialog({
+          title: 'くじを入れかえますか？',
+          message: (n
+            ? `中身や「もどす／もどさない」を変えると、引いた記録 ${n} 件と、のこりの本数がリセットされます。`
+            : '中身や「もどす／もどさない」を変えると、のこりの本数がリセットされます。') +
+            '\n記録を残したいときは、先に「コピー」してください。',
+          okLabel: 'リセットして保存'
+        });
+        if (!ok) return;
+      }
+
+      state.setName = c.name;
+      state.askName = el.chkAskName.checked;
+      if (changed) {
+        state.mode = c.mode;
+        state.sourceType = c.sourceType;
+        if (c.sourceType === 'range') {
+          state.rangeConfig = c.rangeConfig;
+        } else {
+          state.items = c.items.map(it => ({ id: it.id || uid('i'), label: it.label, count: it.count, remaining: it.count, special: !!it.special }));
+        }
+        state.drawnNumbers = [];
+        state.history = [];
+        state.trialCounter = 0;
+        state.revealedTrial = 0;
+        viewPhase = 'ready';
+        el.revealCard.classList.remove('is-flipped');
+        showToast('くじを入れかえました');
+      } else {
+        if (c.sourceType === 'items') c.items.forEach((it, i) => { state.items[i].special = !!it.special; });
+        showToast('設定を保存しました');
+      }
+      saveState();
+      closeSettings();
+      render();
+    }
+
+    function applyConfigToDraft(cfg) {
+      el.inputSetName.value = cfg.name;
+      draftMode = cfg.mode;
+      setDraftModeUI();
+      if (cfg.sourceType === 'range') {
+        el.inputRangeMin.value = String(cfg.rangeConfig.min);
+        el.inputRangeMax.value = String(cfg.rangeConfig.max);
+        draftView = 'range';
+      } else {
+        draftItems = cfg.items.map(it => ({ id: uid('d'), label: it.label, count: it.count, special: !!it.special }));
+        if (draftView === 'range') draftView = 'list';
+      }
+      renderEditorView();
+      renderDraftItems();
+    }
+
+    function renderSavedSets() {
+      if (state.savedSets.length === 0) {
+        el.savedSets.innerHTML = '<p class="no-sets">まだありません。下のボタンで、今の内容を保存できます。</p>';
+        return;
+      }
+      el.savedSets.innerHTML = state.savedSets.map(s => `
+        <span class="chip-group">
+          <button type="button" class="chip" data-load="${esc(s.id)}">${esc(s.name)}</button>
+          <button type="button" class="chip chip-del" data-del="${esc(s.id)}" aria-label="「${esc(s.name)}」を消す">${icon('x', 'ic-sm')}</button>
+        </span>`).join('');
+    }
+
+    function saveCurrentAsSet() {
+      const r = readDraftConfig();
+      if (!r.ok) { showToast(r.error); return; }
+      const c = r.config;
+      const data = {
+        name: c.name, mode: c.mode, sourceType: c.sourceType, rangeConfig: { ...c.rangeConfig },
+        items: c.items.map(({ label, count, special }) => ({ label, count, special: !!special }))
+      };
+      const idx = state.savedSets.findIndex(s => s.name === c.name);
+      if (idx >= 0) {
+        state.savedSets[idx] = { ...state.savedSets[idx], ...data };
+        showToast(`「${c.name}」を上書きしました`);
+      } else {
+        if (state.savedSets.length >= SETS_MAX) { showToast(`マイくじは ${SETS_MAX} 個までです。いらないものを消してください`); return; }
+        state.savedSets.push({ id: uid('s'), ...data });
+        showToast(`「${c.name}」をマイくじに保存しました`);
+      }
+      saveState();
+      renderSavedSets();
+    }
+
+    // ---------- イベント ----------
+    el.btnDraw.addEventListener('click', handlePrimary);
+    el.btnShuffle.addEventListener('click', handleShuffle);
+    el.btnUndo.addEventListener('click', undoLast);
+    el.btnCopyHistory.addEventListener('click', copyHistory);
+
+    el.btnSound.addEventListener('click', () => {
+      state.soundEnabled = !state.soundEnabled;
+      saveState();
+      render();
+      showToast(state.soundEnabled ? '効果音をオンにしました' : '効果音をオフにしました');
+    });
+
+    el.btnDisplay.addEventListener('click', () => {
+      const url = location.href.split('#')[0] + '#display';
+      let w = null;
+      try { w = window.open(url, 'kismet_display'); } catch (e) {}
+      if (w) showToast('結果を大きく表示する画面を開きました');
+      else showToast('別の画面を開けませんでした（ポップアップを許可してください）');
+    });
+
+    el.btnOpenSettings.addEventListener('click', openSettings);
+    el.btnModePill.addEventListener('click', openSettings);
+    el.btnCloseSettings.addEventListener('click', closeSettings);
+    el.btnCancelSettings.addEventListener('click', closeSettings);
+    el.btnSaveSettings.addEventListener('click', saveSettings);
+    el.settingsModal.addEventListener('cancel', (e) => { e.preventDefault(); closeSettings(); });
+    el.settingsModal.addEventListener('click', (e) => { if (e.target === el.settingsModal) closeSettings(); });
+
+    el.btnReset.addEventListener('click', async () => {
+      const done = await requestReset();
+      if (done) closeSettings();
+    });
+
+    draftModeInputs().forEach(r => r.addEventListener('change', () => {
+      if (r.checked) { draftMode = r.value; updateEditorTotalBadge(); }
+    }));
+
+    el.presetChips.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-preset]');
+      if (!btn) return;
+      const p = PRESETS[btn.dataset.preset];
+      if (!p) return;
+      applyConfigToDraft({ name: p.name, mode: p.mode, sourceType: 'items', items: p.items });
+      showToast(`「${p.name}」を読みこみました（保存すると使えます）`);
+    });
+
+    el.savedSets.addEventListener('click', async (e) => {
+      const load = e.target.closest('[data-load]');
+      const del = e.target.closest('[data-del]');
+      if (load) {
+        const s = state.savedSets.find(x => x.id === load.dataset.load);
+        if (!s) return;
+        applyConfigToDraft(s);
+        showToast(`「${s.name}」を読みこみました（保存すると使えます）`);
+      } else if (del) {
+        const s = state.savedSets.find(x => x.id === del.dataset.del);
+        if (!s) return;
+        const ok = await confirmDialog({ title: 'マイくじを消しますか？', message: `「${s.name}」を消します。`, okLabel: '消す' });
+        if (!ok) return;
+        state.savedSets = state.savedSets.filter(x => x.id !== s.id);
+        saveState();
+        renderSavedSets();
+        showToast(`「${s.name}」を消しました`);
+      }
+    });
+    el.btnSaveSet.addEventListener('click', saveCurrentAsSet);
+
+    function switchEditor(next) {
+      if (draftView === 'bulk' && next !== 'bulk') {
+        const { items } = parseBulkText(el.bulkTextarea.value);
+        if (items.length > 0) draftItems = items;
+      }
+      draftView = next;
+      renderEditorView();
+      if (next === 'list') renderDraftItems();
+    }
+    el.tabList.addEventListener('click', () => switchEditor('list'));
+    el.tabBulk.addEventListener('click', () => switchEditor('bulk'));
+    el.tabRange.addEventListener('click', () => switchEditor('range'));
+    // 左右キーでタブを移る
+    [el.tabList, el.tabBulk, el.tabRange].forEach((tab, i, arr) => {
+      tab.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        e.preventDefault();
+        const next = arr[(i + (e.key === 'ArrowRight' ? 1 : arr.length - 1)) % arr.length];
+        next.click();
+        next.focus();
+      });
+    });
+
+    el.inputRangeMin.addEventListener('input', updateEditorTotalBadge);
+    el.inputRangeMax.addEventListener('input', updateEditorTotalBadge);
+    el.bulkTextarea.addEventListener('input', updateEditorTotalBadge);
+
+    el.rangePresetChips.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-range-min]');
+      if (!btn) return;
+      el.inputRangeMin.value = btn.dataset.rangeMin;
+      el.inputRangeMax.value = btn.dataset.rangeMax;
+      el.inputSetName.value = `数字くじ（${btn.dataset.rangeMin}〜${btn.dataset.rangeMax}）`;
+      updateEditorTotalBadge();
+      showToast(`${btn.dataset.rangeMin}〜${btn.dataset.rangeMax} にしました`);
+    });
+
+    el.btnAddItem.addEventListener('click', () => {
+      draftItems.push({ id: uid('n'), label: '', count: 1, special: false });
+      renderDraftItems();
+      const inputs = el.editorItemsContainer.querySelectorAll('input[data-role="label"]');
+      if (inputs.length) inputs[inputs.length - 1].focus();
+    });
+
+    function rowIndex(target) {
+      const row = target.closest('[data-idx]');
+      if (!row) return -1;
+      const idx = parseInt(row.dataset.idx, 10);
+      return Number.isFinite(idx) && draftItems[idx] ? idx : -1;
+    }
+
+    el.editorItemsContainer.addEventListener('input', (e) => {
+      const idx = rowIndex(e.target);
+      if (idx < 0) return;
+      const role = e.target.dataset.role;
+      if (role === 'label') {
+        draftItems[idx].label = e.target.value;
+      } else if (role === 'count') {
+        const v = parseInt(e.target.value, 10);
+        if (Number.isFinite(v)) draftItems[idx].count = Math.max(1, Math.min(999, v));
+        updateEditorTotalBadge();
+      }
+    });
+    // 本数の欄を離れたら、実際に使う値に表示をそろえる
+    el.editorItemsContainer.addEventListener('change', (e) => {
+      const idx = rowIndex(e.target);
+      if (idx < 0 || e.target.dataset.role !== 'count') return;
+      const v = clampInt(e.target.value, 1, 999, draftItems[idx].count || 1);
+      draftItems[idx].count = v;
+      e.target.value = String(v);
+      updateEditorTotalBadge();
+    });
+
+    el.editorItemsContainer.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-role]');
+      if (!btn) return;
+      const idx = rowIndex(btn);
+      if (idx < 0) return;
+      const role = btn.dataset.role;
+      const it = draftItems[idx];
+      if (role === 'star') {
+        it.special = !it.special;
+        btn.setAttribute('aria-pressed', it.special ? 'true' : 'false');
+        return;
+      }
+      if (role === 'dec' || role === 'inc') {
+        it.count = clampInt((clampInt(it.count, 1, 999, 1)) + (role === 'inc' ? 1 : -1), 1, 999, 1);
+        const input = btn.parentElement.querySelector('input[data-role="count"]');
+        if (input) input.value = String(it.count);
+        updateEditorTotalBadge();
+        return;
+      }
+      if (role === 'remove') {
+        if (draftItems.length <= 1) { showToast('項目は1つ以上必要です'); return; }
+        draftItems.splice(idx, 1);
+        renderDraftItems();
+      }
+    });
+
+    // スペースキーで引く（入力中・ダイアログ中は動かさない）
+    document.addEventListener('keydown', (e) => {
+      if (IS_DISPLAY) return;
+      if (document.querySelector('dialog[open]')) return;
+      const tag = document.activeElement ? document.activeElement.tagName : '';
+      if (e.code === 'Space' && !['BUTTON', 'INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) {
+        e.preventDefault();
+        handlePrimary();
+      }
+    });
+
+    // ---------- 大きく表示（別の画面） ----------
+    function displaySizeClass(entry) {
+      if (entry.isNumber) return 'd-num';
+      const len = charLen(entry.label);
+      if (len <= 8) return 'd-xl';
+      if (len <= 20) return 'd-l';
+      return 'd-m';
+    }
+    function renderDisplay() {
+      el.displayTitle.textContent = state.setName;
+      const shown = state.history.filter(h => h.trial <= state.revealedTrial);
+      const latest = shown[0];
+      if (latest) {
+        el.displayLatestMeta.textContent = `#${pad2(latest.trial)}${latest.name ? '　' + latest.name + ' さん' : ''}${latest.special ? '　★ 大当たり！' : ''}`;
+        el.displayLatestLabel.textContent = latest.label;
+        el.displayLatestLabel.className = 'display-label ' + displaySizeClass(latest);
+        el.displayLatest.classList.toggle('is-special', !!latest.special);
+      } else {
+        el.displayLatestMeta.textContent = 'まだ引いていません';
+        el.displayLatestLabel.textContent = '—';
+        el.displayLatestLabel.className = 'display-label d-xl';
+        el.displayLatest.classList.remove('is-special');
+      }
+      const rest = shown.slice(1);
+      el.displayEmpty.classList.toggle('hidden', rest.length > 0);
+      el.displayList.innerHTML = rest.map(h => `
+        <li>
+          <span class="d-trial serif num">#${pad2(h.trial)}</span>
+          ${h.name ? `<span class="d-name">${esc(h.name)}</span>` : ''}
+          <span class="d-label">${h.special ? '★ ' : ''}${esc(h.label)}</span>
+        </li>`).join('');
+    }
+
+    // ---------- はじめ ----------
+    loadState();
+
+    if (IS_DISPLAY) {
+      document.title = 'KISMET — 結果を大きく表示';
+      el.app.classList.add('hidden');
+      el.displayView.classList.remove('hidden');
+      renderDisplay();
+      window.addEventListener('storage', (e) => {
+        if (e.key === STORAGE_KEY || e.key === null) { loadState(); renderDisplay(); }
+      });
+      if (!document.fullscreenEnabled) el.btnFullscreen.classList.add('hidden');
+      el.btnFullscreen.addEventListener('click', () => {
+        if (document.fullscreenElement) document.exitFullscreen();
+        else document.documentElement.requestFullscreen().catch(() => showToast('全画面にできませんでした'));
+      });
+      document.addEventListener('fullscreenchange', () => {
+        el.btnFullscreen.textContent = document.fullscreenElement ? '全画面をやめる' : '全画面';
+      });
+      return;
+    }
+
+    // 引いている途中で閉じた場合も、次に開いたときは結果まで見せたことにする
+    if (state.revealedTrial !== state.trialCounter) { state.revealedTrial = state.trialCounter; saveState(); }
+    updateFit();
+    render();
+  })();
+  </script>
+  <script>
+    // オフラインでも開けるようにする（https のときだけ）
+    if ('serviceWorker' in navigator && location.protocol === 'https:') {
+      window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
+    }
+  </script>
+</body>
+</html>
