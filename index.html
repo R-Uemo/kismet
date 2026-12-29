@@ -142,6 +142,29 @@
 
     .main { flex: 1; display: flex; flex-direction: column; gap: 14px; }
 
+    /* ---------- くじの切りかえ（2つを並行して使う） ---------- */
+    .lot-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .lot-tab {
+      display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 52px;
+      padding: 8px 12px; border-radius: 14px; text-align: left;
+      background: rgba(255, 255, 255, 0.55); border: 1px solid var(--line-soft); color: var(--ink-3);
+      transition: background-color .2s ease, border-color .2s ease, box-shadow .2s ease;
+    }
+    .lot-tab[aria-selected="true"] {
+      background: #fff; border-color: rgba(197, 155, 95, 0.85); color: #3B332B;
+      box-shadow: 0 6px 16px -8px rgba(145, 118, 84, 0.35);
+    }
+    .lot-tab:disabled { opacity: .55; }
+    .lot-no {
+      width: 26px; height: 26px; border-radius: 50%; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 14px; font-weight: 700; background: #F2EAE0; color: var(--ink-2);
+    }
+    .lot-tab[aria-selected="true"] .lot-no { background: var(--gold); color: #fff; }
+    .lot-text { display: flex; flex-direction: column; min-width: 0; }
+    .lot-name { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lot-count { font-size: 12px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
     /* ---------- くじの台 ---------- */
     .vessel {
       position: relative; overflow: hidden;
@@ -550,6 +573,8 @@
       </div>
     </header>
 
+    <div id="lot-tabs" class="lot-tabs" role="tablist" aria-label="使うくじを選ぶ"></div>
+
     <button id="btn-mode-pill" type="button" class="status-bar glass" aria-label="くじの設定を開く">
       <span class="status-mode"><span id="mode-dot" class="mode-dot"></span><span id="mode-label">もどさない</span></span>
       <span id="pool-status-text" class="status-count num"></span>
@@ -785,13 +810,15 @@
   (() => {
     'use strict';
 
-    const STORAGE_KEY = 'kismet_lottery_state_v2';
-    const LEGACY_KEY = 'kismet_lottery_state_v1';
+    // v3：くじを 2 つ持つ形。v2・v1 は 1 つだけの形（読みこんだら「くじ1」にする）
+    const STORAGE_KEY = 'kismet_lottery_state_v3';
+    const LEGACY_KEYS = ['kismet_lottery_state_v2', 'kismet_lottery_state_v1'];
+    const LOT_COUNT = 2;
     const HISTORY_MAX = 300;
     const SETS_MAX = 20;
     const RANGE_LIMIT = 999999;
     const WITHOUT_RANGE_MAX = 100000;
-    const APP_VERSION = '1.0.0';
+    const APP_VERSION = '1.1.0';
     const IS_DISPLAY = location.hash === '#display';
     document.getElementById('app-version').textContent = APP_VERSION;
 
@@ -887,24 +914,29 @@
       return p.items.map(it => ({ id: uid('i'), label: it.label, count: it.count, remaining: it.count, special: !!it.special }));
     }
 
-    function defaultState() {
+    // くじ 1 つ分（中身・のこり・記録はくじごと）
+    function defaultState(presetKey) {
+      const p = PRESETS[presetKey] || PRESETS.party;
       return {
-        setName: PRESETS.party.name,
-        mode: 'without',
+        setName: p.name,
+        mode: p.mode,
         sourceType: 'items',
         rangeConfig: { min: 1, max: 100 },
         drawnNumbers: [],
-        items: itemsFromPreset(PRESETS.party),
+        items: itemsFromPreset(p),
         history: [],
         trialCounter: 0,
         revealedTrial: 0,
-        soundEnabled: true,
-        askName: false,
-        savedSets: []
+        askName: false
       };
     }
+    const DEFAULT_PRESETS = ['party', 'order'];
 
-    let state = defaultState();
+    // 2 つのくじで共通のもの（効果音・マイくじ）
+    const shared = { soundEnabled: true, savedSets: [] };
+    let lots = DEFAULT_PRESETS.map(k => defaultState(k));
+    let activeLot = 0;
+    let state = lots[0]; // いま選んでいるくじ
 
     // ---------- 保存と読み込み（読み込むときに中身を確かめる） ----------
     function sanitizeItems(arr, keepRemaining) {
@@ -947,13 +979,28 @@
 
     function loadState() {
       let raw = null;
-      try { raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_KEY); } catch (e) { return; }
+      let legacy = false;
+      try {
+        raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          for (const k of LEGACY_KEYS) { raw = localStorage.getItem(k); if (raw) { legacy = true; break; } }
+        }
+      } catch (e) { return; }
       if (!raw) return;
       let p;
       try { p = JSON.parse(raw); } catch (e) { return; }
       if (!p || typeof p !== 'object') return;
 
-      const s = defaultState();
+      shared.soundEnabled = p.soundEnabled !== false;
+      shared.savedSets = Array.isArray(p.savedSets) ? p.savedSets.slice(0, SETS_MAX).map(sanitizeSet).filter(Boolean) : [];
+      const srcLots = legacy || !Array.isArray(p.lots) ? [p] : p.lots;
+      lots = DEFAULT_PRESETS.map((k, i) => (srcLots[i] && typeof srcLots[i] === 'object') ? sanitizeLottery(srcLots[i], k) : defaultState(k));
+      activeLot = clampInt(p.active, 0, LOT_COUNT - 1, 0);
+      state = lots[activeLot];
+    }
+
+    function sanitizeLottery(p, presetKey) {
+      const s = defaultState(presetKey);
       s.setName = typeof p.setName === 'string' && p.setName.trim() ? p.setName.trim().slice(0, 40) : 'カスタムくじ';
       s.mode = p.mode === 'with' ? 'with' : 'without';
       s.sourceType = p.sourceType === 'range' ? 'range' : 'items';
@@ -983,17 +1030,18 @@
       const maxTrial = s.history.reduce((m, h) => Math.max(m, h.trial), 0);
       s.trialCounter = Math.max(clampInt(p.trialCounter, 0, 1e9, 0), maxTrial);
       s.revealedTrial = clampInt(p.revealedTrial, 0, s.trialCounter, s.trialCounter);
-      s.soundEnabled = p.soundEnabled !== false;
       s.askName = !!p.askName;
-      s.savedSets = Array.isArray(p.savedSets) ? p.savedSets.slice(0, SETS_MAX).map(sanitizeSet).filter(Boolean) : [];
-      state = s;
+      return s;
     }
 
     let saveWarned = false;
     function saveState() {
-      if (state.history.length > HISTORY_MAX) state.history.length = HISTORY_MAX;
+      lots.forEach(l => { if (l.history.length > HISTORY_MAX) l.history.length = HISTORY_MAX; });
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          version: 3, active: activeLot,
+          soundEnabled: shared.soundEnabled, savedSets: shared.savedSets, lots
+        }));
       } catch (e) {
         if (!saveWarned) { saveWarned = true; showToast('この端末に保存できませんでした'); }
       }
@@ -1003,6 +1051,8 @@
     const el = {
       app: $('app'),
       headerSetName: $('header-set-name'),
+      lotTabs: $('lot-tabs'),
+      settingsTitle: $('settings-title'),
       btnSound: $('btn-sound'),
       btnDisplay: $('btn-display'),
       btnOpenSettings: $('btn-open-settings'),
@@ -1122,7 +1172,7 @@
 
     // ---------- 音 ----------
     function ensureAudio() {
-      if (!state.soundEnabled) return null;
+      if (!shared.soundEnabled) return null;
       try {
         const Ctx = window.AudioContext || window.webkitAudioContext;
         if (!Ctx) return null;
@@ -1428,10 +1478,10 @@
         el.poolStatusText.textContent = `ぜんぶで ${total.toLocaleString()} ${u}`;
       }
 
-      el.btnSound.innerHTML = icon(state.soundEnabled ? 'volume' : 'volumeX');
-      el.btnSound.classList.toggle('is-off', !state.soundEnabled);
-      el.btnSound.setAttribute('aria-pressed', state.soundEnabled ? 'true' : 'false');
-      el.btnSound.title = state.soundEnabled ? '効果音：オン' : '効果音：オフ';
+      el.btnSound.innerHTML = icon(shared.soundEnabled ? 'volume' : 'volumeX');
+      el.btnSound.classList.toggle('is-off', !shared.soundEnabled);
+      el.btnSound.setAttribute('aria-pressed', shared.soundEnabled ? 'true' : 'false');
+      el.btnSound.title = shared.soundEnabled ? '効果音：オン' : '効果音：オフ';
 
       el.nameRow.classList.toggle('hidden', !(state.askName && !depleted));
       el.vesselCard.classList.remove('is-special');
@@ -1480,6 +1530,42 @@
       el.btnUndo.disabled = state.history.length === 0 || viewPhase === 'animating';
       el.btnCopyHistory.disabled = state.history.length === 0;
       renderHistory();
+      renderLotTabs();
+    }
+
+    // ---------- くじ1・くじ2 の切りかえ ----------
+    function lotCountText(l) {
+      const u = l.sourceType === 'range' ? '個' : '本';
+      const total = l.sourceType === 'range' ? rangeSize(l.rangeConfig) : l.items.reduce((s, it) => s + it.count, 0);
+      if (l.mode === 'with') return `もどす・${l.history.length}回ひいた`;
+      const active = l.sourceType === 'range' ? Math.max(0, total - l.drawnNumbers.length) : l.items.reduce((s, it) => s + it.remaining, 0);
+      return active === 0 ? 'おしまい' : `のこり ${active.toLocaleString()} / ${total.toLocaleString()} ${u}`;
+    }
+    function renderLotTabs() {
+      el.lotTabs.innerHTML = lots.map((l, i) => `
+        <button type="button" class="lot-tab" role="tab" data-lot="${i}" aria-selected="${i === activeLot ? 'true' : 'false'}"
+          ${viewPhase === 'animating' && i !== activeLot ? 'disabled' : ''} title="くじ${i + 1}：${esc(l.setName)}">
+          <span class="lot-no num">${i + 1}</span>
+          <span class="lot-text"><span class="lot-name">${esc(l.setName)}</span><span class="lot-count num">${esc(lotCountText(l))}</span></span>
+        </button>`).join('');
+    }
+    // 結果を見ている途中だったかどうかは、くじごとに覚えておく
+    const lotPhases = lots.map(() => 'ready');
+    function switchLot(i) {
+      if (i === activeLot || !lots[i] || viewPhase === 'animating') return;
+      clearAnimTimers();
+      lotPhases[activeLot] = viewPhase === 'revealed' ? 'revealed' : 'ready';
+      activeLot = i;
+      state = lots[i];
+      viewPhase = lotPhases[i];
+      historyKey = '';
+      el.revealCard.classList.remove('is-flipped');
+      el.boxAssembly.classList.remove('is-shaking');
+      el.inputDrawer.value = '';
+      saveState();
+      render();
+      playSlideSound();
+      showToast(`くじ${i + 1}「${state.setName}」にしました`);
     }
 
     // ---------- 引く ----------
@@ -1501,6 +1587,7 @@
       el.btnShuffle.disabled = true;
       el.btnUndo.disabled = true;
       setDrawButton('ひいています…', null, true);
+      renderLotTabs();
 
       const tickets = Array.from(el.ticketFan.querySelectorAll('.ticket'));
       const target = chosenTicket || tickets[randInt(tickets.length)];
@@ -1805,6 +1892,7 @@
 
     function openSettings() {
       if (viewPhase === 'animating') return;
+      el.settingsTitle.textContent = `くじ${activeLot + 1} の設定`;
       draftMode = state.mode;
       draftView = state.sourceType === 'range' ? 'range' : 'list';
       draftItems = state.items.map(it => ({ id: it.id, label: it.label, count: it.count, special: !!it.special }));
@@ -1990,11 +2078,11 @@
     }
 
     function renderSavedSets() {
-      if (state.savedSets.length === 0) {
+      if (shared.savedSets.length === 0) {
         el.savedSets.innerHTML = '<p class="no-sets">まだありません。下のボタンで、今の内容を保存できます。</p>';
         return;
       }
-      el.savedSets.innerHTML = state.savedSets.map(s => `
+      el.savedSets.innerHTML = shared.savedSets.map(s => `
         <span class="chip-group">
           <button type="button" class="chip" data-load="${esc(s.id)}">${esc(s.name)}</button>
           <button type="button" class="chip chip-del" data-del="${esc(s.id)}" aria-label="「${esc(s.name)}」を消す">${icon('x', 'ic-sm')}</button>
@@ -2009,13 +2097,13 @@
         name: c.name, mode: c.mode, sourceType: c.sourceType, rangeConfig: { ...c.rangeConfig },
         items: c.items.map(({ label, count, special }) => ({ label, count, special: !!special }))
       };
-      const idx = state.savedSets.findIndex(s => s.name === c.name);
+      const idx = shared.savedSets.findIndex(s => s.name === c.name);
       if (idx >= 0) {
-        state.savedSets[idx] = { ...state.savedSets[idx], ...data };
+        shared.savedSets[idx] = { ...shared.savedSets[idx], ...data };
         showToast(`「${c.name}」を上書きしました`);
       } else {
-        if (state.savedSets.length >= SETS_MAX) { showToast(`マイくじは ${SETS_MAX} 個までです。いらないものを消してください`); return; }
-        state.savedSets.push({ id: uid('s'), ...data });
+        if (shared.savedSets.length >= SETS_MAX) { showToast(`マイくじは ${SETS_MAX} 個までです。いらないものを消してください`); return; }
+        shared.savedSets.push({ id: uid('s'), ...data });
         showToast(`「${c.name}」をマイくじに保存しました`);
       }
       saveState();
@@ -2023,16 +2111,27 @@
     }
 
     // ---------- イベント ----------
+    el.lotTabs.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-lot]');
+      if (btn) switchLot(parseInt(btn.dataset.lot, 10));
+    });
+    el.lotTabs.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      e.preventDefault();
+      switchLot((activeLot + (e.key === 'ArrowRight' ? 1 : LOT_COUNT - 1)) % LOT_COUNT);
+      const b = el.lotTabs.querySelector(`[data-lot="${activeLot}"]`);
+      if (b) b.focus();
+    });
     el.btnDraw.addEventListener('click', handlePrimary);
     el.btnShuffle.addEventListener('click', handleShuffle);
     el.btnUndo.addEventListener('click', undoLast);
     el.btnCopyHistory.addEventListener('click', copyHistory);
 
     el.btnSound.addEventListener('click', () => {
-      state.soundEnabled = !state.soundEnabled;
+      shared.soundEnabled = !shared.soundEnabled;
       saveState();
       render();
-      showToast(state.soundEnabled ? '効果音をオンにしました' : '効果音をオフにしました');
+      showToast(shared.soundEnabled ? '効果音をオンにしました' : '効果音をオフにしました');
     });
 
     el.btnDisplay.addEventListener('click', () => {
@@ -2073,16 +2172,16 @@
       const load = e.target.closest('[data-load]');
       const del = e.target.closest('[data-del]');
       if (load) {
-        const s = state.savedSets.find(x => x.id === load.dataset.load);
+        const s = shared.savedSets.find(x => x.id === load.dataset.load);
         if (!s) return;
         applyConfigToDraft(s);
         showToast(`「${s.name}」を読みこみました（保存すると使えます）`);
       } else if (del) {
-        const s = state.savedSets.find(x => x.id === del.dataset.del);
+        const s = shared.savedSets.find(x => x.id === del.dataset.del);
         if (!s) return;
         const ok = await confirmDialog({ title: 'マイくじを消しますか？', message: `「${s.name}」を消します。`, okLabel: '消す' });
         if (!ok) return;
-        state.savedSets = state.savedSets.filter(x => x.id !== s.id);
+        shared.savedSets = shared.savedSets.filter(x => x.id !== s.id);
         saveState();
         renderSavedSets();
         showToast(`「${s.name}」を消しました`);
@@ -2256,7 +2355,9 @@
     }
 
     // 引いている途中で閉じた場合も、次に開いたときは結果まで見せたことにする
-    if (state.revealedTrial !== state.trialCounter) { state.revealedTrial = state.trialCounter; saveState(); }
+    let fixed = false;
+    lots.forEach(l => { if (l.revealedTrial !== l.trialCounter) { l.revealedTrial = l.trialCounter; fixed = true; } });
+    if (fixed) saveState();
     updateFit();
     render();
   })();

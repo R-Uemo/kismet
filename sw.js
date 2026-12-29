@@ -1,6 +1,6 @@
 // KISMET の service worker：一度開けば、電波がなくても開ける
 // ページを直したら CACHE_NAME と index.html の APP_VERSION を上げる
-const CACHE_NAME = 'kismet-v1.0.0';
+const CACHE_NAME = 'kismet-v1.1.0';
 const FONT_CACHE = 'kismet-fonts';
 const SHELL = [
   './',
