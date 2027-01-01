@@ -197,6 +197,7 @@
       animation: floatUpCue 2.1s ease-in-out infinite;
     }
     .pull-cue svg { color: #C9623F; }
+    .vessel.is-drawing .pull-cue { visibility: hidden; }
     @keyframes floatUpCue { 0%, 100% { transform: translateY(0); opacity: .8; } 50% { transform: translateY(-4px); opacity: 1; } }
 
     /* 画面の幅に合わせて、箱とくじ全体を縮める（--fit は JS が入れる） */
@@ -232,7 +233,7 @@
     .ticket .t-dots { display: flex; gap: 4px; margin-top: 8px; }
     .ticket .t-dots i { width: 4px; height: 4px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); }
     .ticket.is-dragging { cursor: grabbing; transition: box-shadow .15s ease; box-shadow: 0 14px 32px rgba(145, 118, 84, 0.28), 0 0 0 2px rgba(255, 255, 255, 0.9); z-index: 40 !important; }
-    .ticket.is-pulling-out { transition: transform .46s cubic-bezier(.22, 1, .36, 1), opacity .35s ease; box-shadow: 0 18px 36px rgba(145, 118, 84, 0.32), 0 0 0 2px #fff; z-index: 45 !important; }
+    .ticket.is-pulling-out { transition: transform .95s cubic-bezier(.33, 0, .2, 1), opacity .5s ease; box-shadow: 0 18px 36px rgba(145, 118, 84, 0.32), 0 0 0 2px #fff; z-index: 45 !important; }
 
     .box-front {
       position: absolute; left: 9px; bottom: 0; z-index: 10; width: 274px; height: 94px;
@@ -267,7 +268,21 @@
     /* ---------- 結果のカード（長い文字でも枠が伸びる） ---------- */
     .reveal-stage { width: 100%; flex: 1; display: flex; align-items: center; justify-content: center; padding: 12px 0; }
     .reveal-scene { perspective: 1100px; width: 100%; max-width: 330px; }
-    .reveal-card { display: grid; transform-style: preserve-3d; transition: transform .72s cubic-bezier(.22, 1, .36, 1); }
+    .reveal-card { display: grid; transform-style: preserve-3d; transition: transform .9s cubic-bezier(.22, 1, .36, 1); }
+    /* めくる前のドキドキ：裏向きのカードがふるえる（だんだん強く）・チャンスは金色に光る */
+    .reveal-scene.is-appearing { animation: cardAppear .5s cubic-bezier(.22, 1, .36, 1) both; }
+    @keyframes cardAppear { from { opacity: 0; transform: translateY(40px) scale(.85); } to { opacity: 1; transform: none; } }
+    .reveal-scene.is-trembling { animation: cardTremble .16s linear infinite; }
+    .reveal-scene.is-trembling-hard { animation: cardTrembleHard .09s linear infinite; }
+    @keyframes cardTremble { 0%, 100% { transform: translate(0, 0) rotate(0); } 25% { transform: translate(-1.5px, 0) rotate(-.6deg); } 75% { transform: translate(1.5px, 0) rotate(.6deg); } }
+    @keyframes cardTrembleHard { 0%, 100% { transform: translate(0, 0) rotate(0) scale(1.02); } 25% { transform: translate(-3px, 1px) rotate(-1.3deg) scale(1.02); } 75% { transform: translate(3px, -1px) rotate(1.3deg) scale(1.02); } }
+    .back-hint { font-size: 15px; letter-spacing: 0.12em; color: #5E4630; min-height: 1.4em; }
+    .back-skip { font-size: 11px; letter-spacing: 0.08em; font-weight: 500; color: rgba(94, 70, 48, 0.6); }
+    .reveal-scene.is-chance .face-back {
+      background: linear-gradient(155deg, #FFF3C4 0%, #F2C75C 100%); border-color: #FFF8DD;
+      animation: chanceGlow .6s ease-in-out infinite alternate;
+    }
+    @keyframes chanceGlow { from { box-shadow: 0 0 0 3px rgba(224, 169, 59, 0.35), 0 0 24px 4px rgba(255, 200, 80, 0.45); } to { box-shadow: 0 0 0 5px rgba(224, 169, 59, 0.55), 0 0 48px 12px rgba(255, 200, 80, 0.75); } }
     .reveal-card.is-flipped { transform: rotateY(180deg); }
     .face {
       grid-area: 1 / 1; min-height: 200px; border-radius: 22px; padding: 22px 20px;
@@ -609,6 +624,8 @@
                   <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" stroke="#FFFFFF" stroke-width="1.5" fill="rgba(255,255,255,0.45)"/>
                 </svg>
                 <span class="serif">KISMET</span>
+                <span id="back-hint" class="back-hint"></span>
+                <span id="back-skip" class="back-skip"></span>
               </div>
               <div id="face-front" class="face face-front">
                 <p id="result-trial-tag" class="result-tag serif num">#01</p>
@@ -818,7 +835,7 @@
     const SETS_MAX = 20;
     const RANGE_LIMIT = 999999;
     const WITHOUT_RANGE_MAX = 100000;
-    const APP_VERSION = '1.1.0';
+    const APP_VERSION = '1.2.0';
     const IS_DISPLAY = location.hash === '#display';
     document.getElementById('app-version').textContent = APP_VERSION;
 
@@ -1069,6 +1086,9 @@
       boxCaption: $('box-caption'),
       stageReveal: $('stage-reveal'),
       revealCard: $('reveal-card'),
+      revealScene: document.querySelector('.reveal-scene'),
+      backHint: $('back-hint'),
+      backSkip: $('back-skip'),
       faceFront: $('face-front'),
       resultTrialTag: $('result-trial-tag'),
       resultSpecial: $('result-special'),
@@ -1153,6 +1173,7 @@
     // ---------- 動きの管理 ----------
     let viewPhase = 'ready'; // ready | animating | revealed | empty
     let animTimers = [];
+    let skipFlip = null; // めくる前のカードをタップしたら、すぐめくる
     let audioCtx = null;
     let toastTimer = null;
     let dragState = null;
@@ -1160,6 +1181,12 @@
     let historyKey = '';
 
     function clearAnimTimers() { animTimers.forEach(clearTimeout); animTimers = []; }
+    function clearSuspense() {
+      skipFlip = null;
+      el.revealScene.classList.remove('is-appearing', 'is-trembling', 'is-trembling-hard', 'is-chance');
+      el.backHint.textContent = '';
+      el.backSkip.textContent = '';
+    }
     function scheduleTimer(fn, ms) { const id = setTimeout(fn, ms); animTimers.push(id); return id; }
     function triggerHaptic(pattern) { try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) {} }
 
@@ -1223,6 +1250,51 @@
           gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.06);
           osc.connect(gain); gain.connect(ctx.destination);
           osc.start(now + offset); osc.stop(now + offset + 0.065);
+        });
+      } catch (e) {}
+    }
+
+    // ドラムロールの 1 打（強さ 0〜1 で音が大きく・高くなる）
+    function playDrumTick(strength) {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        const duration = 0.07;
+        const size = Math.floor(ctx.sampleRate * duration);
+        const buffer = ctx.createBuffer(1, size, ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < size; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / size, 3);
+        const src = ctx.createBufferSource();
+        src.buffer = buffer;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = 700 + strength * 900;
+        filter.Q.value = 1.2;
+        const gain = ctx.createGain();
+        gain.gain.value = 0.05 + strength * 0.08;
+        src.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+        src.start(now);
+      } catch (e) {}
+    }
+
+    // チャンス演出の音（きらきらと上がる）
+    function playChanceSound() {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        [880, 1108.73, 1318.51, 1760].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          const start = now + i * 0.07;
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.0001, start);
+          gain.gain.linearRampToValueAtTime(0.05, start + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.5);
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(start); osc.stop(start + 0.55);
         });
       } catch (e) {}
     }
@@ -1553,7 +1625,7 @@
     const lotPhases = lots.map(() => 'ready');
     function switchLot(i) {
       if (i === activeLot || !lots[i] || viewPhase === 'animating') return;
-      clearAnimTimers();
+      clearAnimTimers(); clearSuspense();
       lotPhases[activeLot] = viewPhase === 'revealed' ? 'revealed' : 'ready';
       activeLot = i;
       state = lots[i];
@@ -1579,7 +1651,7 @@
       }
 
       ensureAudio();
-      clearAnimTimers();
+      clearAnimTimers(); clearSuspense();
       viewPhase = 'animating';
       const rm = reduceMotion();
       el.vesselCard.classList.add('is-drawing');
@@ -1595,16 +1667,6 @@
       const palette = TICKET_PALETTE[pIdx % TICKET_PALETTE.length];
       el.revealCard.style.setProperty('--reveal-back-bg', palette.bg);
       el.faceFront.style.setProperty('--reveal-tint', palette.tint);
-
-      playSlideSound();
-      triggerHaptic(14);
-
-      if (target) {
-        target.classList.remove('is-dragging');
-        target.classList.add('is-pulling-out');
-        target.style.transform = 'translate3d(0px, -135px, 0) rotate(0deg) scale(1.12)';
-        tickets.forEach(t => { if (t !== target) t.style.opacity = '0.35'; });
-      }
 
       const name = state.askName ? el.inputDrawer.value.trim().slice(0, 30) : '';
       outcome.commit();
@@ -1623,6 +1685,73 @@
       saveState();
       if (state.askName) el.inputDrawer.value = '';
 
+
+      // --- 結果が出るまでの演出（箱をまぜる → ゆっくり引き出す → 裏向きのカードがふるえる → めくる） ---
+      // 大当たりのときと、大当たりが入っているくじで 4 回に 1 回ほどは「チャンス」の光が出る（はずれのこともある）
+      const hasSpecial = state.sourceType !== 'range' && state.items.some(it => it.special);
+      // 「動きを減らす」設定の端末でも待ち時間・音・文字は同じ（揺れの動きだけ CSS と下の !rm で止める）
+      const chance = entry.special || (hasSpecial && Math.random() < 0.25);
+      const SHAKE_END = 1500;                 // 箱を 3 回まぜる
+      const CARD_AT = SHAKE_END + 1050;       // くじを引き出してからカードを出す
+      const DRUM = chance ? 2900 : 2000;      // めくるまでのドラムロール
+      let flipped = false;
+
+      const doFlip = () => {
+        if (flipped) return;
+        flipped = true;
+        skipFlip = null;
+        clearAnimTimers();
+        el.revealScene.classList.remove('is-appearing', 'is-trembling', 'is-trembling-hard', 'is-chance');
+        el.backSkip.textContent = '';
+        el.revealCard.classList.add('is-flipped');
+        playRevealChime(entry.special);
+        triggerHaptic(entry.special ? [20, 40, 20, 40, 60] : [18, 36, 26]);
+        fireConfetti(entry.special);
+        if (entry.special) scheduleTimer(() => fireConfetti(true), 450);
+
+        scheduleTimer(() => {
+          viewPhase = 'revealed';
+          state.revealedTrial = entry.trial;
+          saveState();
+          render();
+          el.srLive.textContent = `${entry.name ? entry.name + 'さん、' : ''}結果は「${entry.label}」です。${entry.special ? '大当たり！' : ''}`;
+        }, 800);
+      };
+
+      el.vesselEyebrow.textContent = 'まぜています…';
+      const jiggle = () => {
+        playShakeSound();
+        triggerHaptic([10, 40, 10]);
+        if (rm) return;
+        el.boxAssembly.classList.remove('is-shaking');
+        void el.boxAssembly.offsetWidth;
+        el.boxAssembly.classList.add('is-shaking');
+        tickets.forEach(t => {
+          if (t === target) return;
+          const bx = parseFloat(t.dataset.baseX) || 0;
+          const by = parseFloat(t.dataset.baseY) || 0;
+          const a = parseFloat(t.dataset.angle) || 0;
+          t.style.transform = `translate3d(${bx}px, ${by + (Math.random() - 0.5) * 14}px, 0) rotate(${a + (Math.random() - 0.5) * 5}deg)`;
+        });
+      };
+      [0, 500, 1000].forEach(ms => scheduleTimer(jiggle, ms));
+
+      scheduleTimer(() => {
+        el.boxAssembly.classList.remove('is-shaking');
+        playSlideSound();
+        triggerHaptic(14);
+        el.vesselEyebrow.textContent = 'これに決めた…！';
+        if (target) {
+          target.classList.remove('is-dragging');
+          target.classList.add('is-pulling-out');
+          target.style.transform = 'translate3d(0px, -135px, 0) rotate(0deg) scale(1.12)';
+          tickets.forEach(t => {
+            if (t !== target) t.style.transform = `translate3d(${t.dataset.baseX}px, ${t.dataset.baseY}px, 0) rotate(${t.dataset.angle}deg)`;
+            if (t !== target) t.style.opacity = '0.35';
+          });
+        }
+      }, SHAKE_END);
+
       scheduleTimer(() => {
         el.stageBox.classList.add('hidden');
         el.stageEmpty.classList.add('hidden');
@@ -1631,22 +1760,38 @@
         fillResultCard(entry);
         void el.revealCard.offsetWidth;
 
+        skipFlip = doFlip;
+        el.backHint.textContent = 'どきどき…';
+        el.backSkip.textContent = 'タップですぐ見る';
+        el.revealScene.classList.add('is-appearing');
         scheduleTimer(() => {
-          el.revealCard.classList.add('is-flipped');
-          playRevealChime(entry.special);
-          triggerHaptic(entry.special ? [20, 40, 20, 40, 60] : [18, 36, 26]);
-          fireConfetti(entry.special);
-          if (entry.special) scheduleTimer(() => fireConfetti(true), 450);
+          el.revealScene.classList.remove('is-appearing');
+          el.revealScene.classList.add('is-trembling');
+        }, 500);
 
+        // ドラムロール：だんだん速く・強く
+        let t = 250;
+        while (t < DRUM - 80) {
+          const p = t / DRUM;
+          scheduleTimer(() => playDrumTick(p), t);
+          t += Math.max(55, 240 - 200 * p);
+        }
+        if (chance) {
           scheduleTimer(() => {
-            viewPhase = 'revealed';
-            state.revealedTrial = entry.trial;
-            saveState();
-            render();
-            el.srLive.textContent = `${entry.name ? entry.name + 'さん、' : ''}結果は「${entry.label}」です。${entry.special ? '大当たり！' : ''}`;
-          }, rm ? 0 : 600);
-        }, rm ? 0 : 120);
-      }, rm ? 0 : 420);
+            el.revealScene.classList.add('is-chance');
+            el.backHint.textContent = 'チャンス…！？';
+            playChanceSound();
+            triggerHaptic([30, 50, 30]);
+          }, 1100);
+        }
+        scheduleTimer(() => {
+          el.revealScene.classList.remove('is-trembling');
+          el.revealScene.classList.add('is-trembling-hard');
+          el.backHint.textContent = chance ? 'くるか…！？' : 'いくよ…！';
+          triggerHaptic(20);
+        }, DRUM - 700);
+        scheduleTimer(doFlip, DRUM);
+      }, CARD_AT);
     }
 
     function returnToBox() {
@@ -1809,7 +1954,7 @@
     }
 
     function performReset() {
-      clearAnimTimers();
+      clearAnimTimers(); clearSuspense();
       state.items.forEach(it => { it.remaining = it.count; });
       state.drawnNumbers = [];
       state.history = [];
@@ -2124,6 +2269,7 @@
     });
     el.btnDraw.addEventListener('click', handlePrimary);
     el.btnShuffle.addEventListener('click', handleShuffle);
+    el.stageReveal.addEventListener('click', () => { if (viewPhase === 'animating' && skipFlip) skipFlip(); });
     el.btnUndo.addEventListener('click', undoLast);
     el.btnCopyHistory.addEventListener('click', copyHistory);
 
